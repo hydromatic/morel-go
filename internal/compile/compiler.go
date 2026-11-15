@@ -831,9 +831,16 @@ func (b *fromBuilder) add(step core.FromStep) error {
 		b.yieldExp = s.Exp
 		return nil
 	default:
+		independent := false
+		if scan, isScan := step.(*core.Scan); isScan {
+			independent = b.independent(scan.Exp)
+		}
 		stage, err := b.c.compileStep(step, &b.rowPats)
 		if err != nil {
 			return err
+		}
+		if ss, isScan := stage.(*eval.ScanStage); isScan {
+			ss.Independent = independent
 		}
 		b.stages = append(b.stages, stage)
 		if scan, ok := step.(*core.Scan); ok {
@@ -842,6 +849,17 @@ func (b *fromBuilder) add(step core.FromStep) error {
 		}
 		return nil
 	}
+}
+
+// independent reports whether a scan's source reads nothing of the
+// input row -- none of its variables, nor its ordinal -- and so may be
+// evaluated once, for every row.
+func (b *fromBuilder) independent(source core.Exp) bool {
+	rowIDs := make([]*core.IDPat, 0, len(b.rowPats))
+	for _, p := range b.rowPats {
+		rowIDs = append(rowIDs, core.PatIDs(p)...)
+	}
+	return !referencesAny(source, rowIDs) && !containsOrdinal(source)
 }
 
 // rebind adds a stage that replaces the current row with new fields.

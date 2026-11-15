@@ -49,19 +49,34 @@ type ScanStage struct {
 	// Name is the scan variable's name, shown in the plan as
 	// "sink join(pat Name, ...)".
 	Name string
+	// Independent is whether Source reads nothing of the input row,
+	// so that it is evaluated once rather than for each row.
+	Independent bool
 }
 
 func (s *ScanStage) transform(q *fromCode, f *Frame, rows [][]Val,
 ) ([][]Val, error) {
 	var out [][]Val
+	var once []Val
 	for i, row := range rows {
 		q.restore(f, row)
 		q.setOrdinal(f, i)
-		coll, err := s.Source.Eval(f)
-		if err != nil {
-			return nil, err
+		elems := once
+		if elems == nil {
+			coll, err := s.Source.Eval(f)
+			if err != nil {
+				return nil, err
+			}
+			elems = asList(coll)
+			if s.Independent {
+				// Evaluated once, for every row: a file's table, say,
+				// is read once rather than once per row.
+				once = elems
+				if once == nil {
+					once = []Val{}
+				}
+			}
 		}
-		elems := asList(coll)
 		for _, elem := range elems {
 			if s.Pat.Match(elem, f) {
 				out = append(out, q.snapshot(f))
