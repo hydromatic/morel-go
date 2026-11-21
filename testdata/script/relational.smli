@@ -362,6 +362,13 @@ from e in [1, 2, 3]
   yieldAll (from i in [1, 2] yield e * 100 + i);
 > val it = [101,102,201,202,301,302] : int list
 
+(* The 'yieldAll' expression must be a collection; a scalar is an
+ * error. (This is the standard type-conflict error; 'yieldAll' adds
+ * no synthesized scan or yield to the message.) *)
+from i in [1, 2] yieldAll i > 1;
+> stdIn:1.1-1.32 Error: Cannot deduce type: conflict: 'a bag vs bool
+>   raised at: stdIn:1.1-1.32
+
 (* A 'yieldAll' expression that references an unbound variable is an
  * error, reported at the offending reference. *)
 from i in [1, 2] yieldAll i + unknown;

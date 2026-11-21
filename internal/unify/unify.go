@@ -19,7 +19,6 @@ package unify
 
 import (
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -278,8 +277,7 @@ func (u *Unifier) eliminate(w *work, pair TermPair,
 	variable, _ := pair.Left.(*Var)
 	term := pair.Right
 	if term.contains(variable) {
-		return fmt.Errorf("cycle: variable %s in %s", variable,
-			term)
+		return errors.New(renderCycle(variable, term))
 	}
 	// If the term is a variable that has already been resolved,
 	// map to its ultimate target.
@@ -484,18 +482,16 @@ func (w *work) decompose(pair TermPair) error {
 	// A list and a bag share the collection operator, so they would
 	// otherwise decompose and report a conflict on the internal
 	// orderedness atom. Report the collections themselves, before
-	// their elements are unified, so the message reads "T list vs
-	// T bag".
+	// their elements are unified, so the message reads "'a list vs
+	// 'b bag".
 	if orderednessConflict(left, right) {
-		return fmt.Errorf("conflict: %s vs %s",
-			renderCollection(left), renderCollection(right))
+		return errors.New(renderConflict(left, right))
 	}
 	if left.Op != right.Op || len(left.Terms) != len(right.Terms) {
 		if w.headReduced(left, right) {
 			return nil
 		}
-		return fmt.Errorf("conflict: %s vs %s",
-			renderCollection(left), renderCollection(right))
+		return errors.New(renderConflict(left, right))
 	}
 	for i, t := range left.Terms {
 		w.add(t, right.Terms[i])

@@ -20,7 +20,10 @@
 // and constraints that model overloaded operators.
 package unify
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Term is a variable or a sequence.
 type Term interface {
@@ -230,12 +233,68 @@ func orderednessOf(s *Sequence) string {
 	return ""
 }
 
+// varNames are the names that one error message gives the
+// variables it prints. A variable is named as a type variable is,
+// "'a", "'b", ..., in the order the message meets it, so that a
+// message does not depend on the unifier's internal numbering.
+type varNames map[*Var]string
+
+// name returns the name of a variable, giving it the next one if it
+// has none yet.
+func (n varNames) name(v *Var) string {
+	if s, ok := n[v]; ok {
+		return s
+	}
+	s := typeVarName(len(n))
+	n[v] = s
+	return s
+}
+
+// typeVarName returns the name of the type variable with the given
+// ordinal: "'a" for 0, "'z" for 25, "'ba" for 26.
+func typeVarName(ordinal int) string {
+	const letters = 26
+	var b []byte
+	for {
+		b = append(b, byte('a'+ordinal%letters))
+		ordinal /= letters
+		if ordinal == 0 {
+			break
+		}
+	}
+	// The digits were generated least-significant first.
+	for i, j := 0, len(b)-1; i < j; i, j = i+1, j-1 {
+		b[i], b[j] = b[j], b[i]
+	}
+	return "'" + string(b)
+}
+
+// renderConflict renders the message for two terms that cannot be
+// unified, naming the variables of both with one set of names.
+func renderConflict(left, right Term) string {
+	names := varNames{}
+	l := renderCollection(left, names)
+	return "conflict: " + l + " vs " + renderCollection(right, names)
+}
+
+// renderCycle renders the message for a variable that occurs in the
+// term it would be bound to.
+func renderCycle(variable *Var, term Term) string {
+	names := varNames{}
+	v := names.name(variable)
+	return "cycle: variable " + v + " in " + renderCollection(term, names)
+}
+
 // renderCollection renders a term for an error message, decoding
 // the internal collection representation to user-facing "list" and
-// "bag": a collection term becomes "list(elem)" or "bag(elem)", a
-// bare orderedness atom becomes "list" or "bag", and everything
-// else keeps its ordinary term form.
-func renderCollection(t Term) string {
+// "bag": a collection term becomes "elem list" or "elem bag", a
+// bare orderedness atom becomes "list" or "bag", a variable is
+// named from names, and everything else keeps its ordinary term
+// form.
+func renderCollection(t Term, names varNames) string {
+	if v, ok := t.(*Var); ok {
+		return names.name(v)
+	}
 	s, ok := t.(*Sequence)
 	if !ok {
 		return t.String()
@@ -255,44 +314,63 @@ func renderCollection(t Term) string {
 		if orderednessOf(s) == orderedOp {
 			kind = "list"
 		}
-		return renderAtomic(s.Terms[0]) + " " + kind
+		return renderAtomic(s.Terms[0], names) + " " + kind
 	}
 	if name, ok := strings.CutPrefix(s.Op, aliasPrefix); ok {
 		// "$alias:t(int)" reads "t (alias for int)".
 		return aliasDisplayName(name) + " (alias for " +
-			renderCollection(s.Terms[0]) + ")"
+			renderCollection(s.Terms[0], names) + ")"
 	}
 	if s.Op == tupleOp {
-		return renderJoin(s.Terms, " * ")
+		// A component that is a function or a tuple is bracketed:
+		// "(int -> int) * int", "(int * int) * int".
+		parts := make([]string, len(s.Terms))
+		for i, t := range s.Terms {
+			parts[i] = renderBracketed(t, names, fnOp, tupleOp)
+		}
+		return strings.Join(parts, " * ")
 	}
 	if s.Op == fnOp && len(s.Terms) == 2 {
-		return renderCollection(s.Terms[0]) + " -> " +
-			renderCollection(s.Terms[1])
+		// "->" associates to the right, so a parameter that is a
+		// function is bracketed: "(int -> int) -> int".
+		p := renderBracketed(s.Terms[0], names, fnOp)
+		return p + " -> " + renderCollection(s.Terms[1], names)
 	}
-	if names := recordLabels(s); names != nil {
+	if labels := recordLabels(s); labels != nil {
 		var b strings.Builder
 		b.WriteString("{")
 		for i, term := range s.Terms {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			b.WriteString(names[i] + ":" + renderCollection(term))
+			b.WriteString(labels[i] + ":" + renderCollection(term, names))
 		}
 		b.WriteString("}")
 		return b.String()
 	}
 	// A type constructor applied to arguments, "int option".
 	if len(s.Terms) == 1 {
-		return renderAtomic(s.Terms[0]) + " " + s.Op
+		return renderAtomic(s.Terms[0], names) + " " + s.Op
 	}
-	return "(" + renderJoin(s.Terms, ", ") + ") " + s.Op
+	return "(" + renderJoin(s.Terms, ", ", names) + ") " + s.Op
+}
+
+// renderBracketed renders a term, bracketed if it is a sequence,
+// with arguments, whose operator is one of ops.
+func renderBracketed(t Term, names varNames, ops ...string) string {
+	r := renderCollection(t, names)
+	if s, ok := t.(*Sequence); ok && len(s.Terms) > 0 &&
+		slices.Contains(ops, s.Op) {
+		return "(" + r + ")"
+	}
+	return r
 }
 
 // renderJoin renders terms separated by sep.
-func renderJoin(terms []Term, sep string) string {
+func renderJoin(terms []Term, sep string, names varNames) string {
 	parts := make([]string, len(terms))
 	for i, t := range terms {
-		parts[i] = renderCollection(t)
+		parts[i] = renderCollection(t, names)
 	}
 	return strings.Join(parts, sep)
 }
@@ -300,8 +378,8 @@ func renderJoin(terms []Term, sep string) string {
 // renderAtomic renders a term, parenthesized where it would
 // otherwise bind less tightly than the postfix type constructor
 // it is the argument of: "(int * int) list", not "int * int list".
-func renderAtomic(t Term) string {
-	s := renderCollection(t)
+func renderAtomic(t Term, names varNames) string {
+	s := renderCollection(t, names)
 	if !strings.Contains(s, " ") || strings.HasPrefix(s, "(") ||
 		strings.HasPrefix(s, "{") {
 		return s
