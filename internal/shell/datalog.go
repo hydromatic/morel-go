@@ -40,9 +40,9 @@ func (k *Kernel) datalogBuiltins() map[string]eval.Val {
 	}
 }
 
-// datalogError is the error an invalid program raises from the
-// execute built-in; its text is the script harness's rendering of
-// the uncaught DatalogException.
+// datalogError is the error that a program that fails as it runs
+// raises from the execute built-in; its text is the script
+// harness's rendering of the uncaught DatalogException.
 type datalogError struct {
 	msg string
 }
@@ -86,12 +86,16 @@ func (k *Kernel) datalogTranslate(arg eval.Val) (eval.Val, error) {
 
 // datalogExecute is "Datalog.execute program": evaluates the
 // translation and wraps the result, with its type, as a variant.
-// An invalid program raises.
+// For an invalid program, the variant is the error message, a
+// string.
 func (k *Kernel) datalogExecute(arg eval.Val) (eval.Val, error) {
 	program, _ := arg.(string)
 	compiled, source, err := k.datalogCompile(program)
 	if err != nil {
-		return nil, &datalogError{msg: err.Error()}
+		// execute reports an invalid program as its result.
+		return eval.Variant{ //nolint:nilerr
+			Type: k.sys.String, Value: err.Error(),
+		}, nil
 	}
 	frame := eval.NewFrame(compiled.Slots)
 	_, err = compiled.Code.Eval(frame)
@@ -171,11 +175,7 @@ func (k *Kernel) datalogLoadInputs(prog *datalog.Program) error {
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			abs, _ := filepath.Abs(path)
-			return &datalog.Error{
-				Msg: "Input file not found: " + name +
-					" (resolved to " + abs + ")",
-			}
+			return &datalog.Error{Msg: "Input file not found: " + name}
 		}
 		facts, err := datalog.CSVFacts(decl, string(data))
 		if err != nil {
