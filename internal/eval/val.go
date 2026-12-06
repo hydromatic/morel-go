@@ -44,6 +44,7 @@ const (
 	ExnDomain     = "Domain"
 	ExnEmpty      = "Empty"
 	ExnFail       = "Fail"
+	ExnMatch      = "Match"
 	ExnOverflow   = "Overflow"
 	ExnSize       = "Size"
 	ExnSubscript  = "Subscript"
@@ -119,7 +120,7 @@ var exnDescriptions = map[string]string{
 	ExnBind:     "nonexhaustive binding failure",
 	ExnDiv:      "divide by zero",
 	"Domain":    "domain error",
-	"Match":     "nonexhaustive match failure",
+	ExnMatch:    "nonexhaustive match failure",
 	ExnOverflow: "overflow",
 	ExnSize:     "size",
 	"Subscript": "subscript out of bounds",

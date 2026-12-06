@@ -191,7 +191,7 @@ func (c *Closure) applyBody(arg Val) (Val, error) {
 		f.Slots[slot] = c.Captured[i]
 	}
 	if !c.Param.Match(arg, f) {
-		return nil, &MorelError{Exn: ExnBind}
+		return nil, &MorelError{Exn: ExnMatch}
 	}
 	return c.Body.Eval(f)
 }

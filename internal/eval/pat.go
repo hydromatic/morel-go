@@ -166,7 +166,7 @@ type MatchClause struct {
 
 // Case returns code that evaluates a scrutinee and runs the body
 // of the first clause whose pattern matches; if none matches, it
-// raises Bind at the match list's position. tail is true when the
+// raises Match at the match list's position. tail is true when the
 // case is in tail position (rendered as tailApply of the match).
 func Case(scrutinee Code, clauses []MatchClause,
 	span token.Span, tail bool,
@@ -196,7 +196,7 @@ func (c *caseCode) Eval(f *Frame) (Val, error) {
 			return clause.Body.Eval(f)
 		}
 	}
-	return nil, &MorelError{Exn: ExnBind, Span: c.span}
+	return nil, &MorelError{Exn: ExnMatch, Span: c.span}
 }
 
 func (c *caseCode) Describe() string {
