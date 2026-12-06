@@ -79,8 +79,8 @@ func sortStr(s string) string {
 func TestScriptExpectedResetAfterSplitError(t *testing.T) {
 	exec := matchExec{"val y = 2;": "ba"}
 	checkScript(t, exec,
-		"val x = ?;\n> broken\nval y = 2;\n> ab\n",
-		"val x = ?;\n> t.smli:1.9: illegal character\n"+
+		"val s = \"\\q\";\n> broken\nval y = 2;\n> ab\n",
+		"val s = \"\\q\";\n> t.smli:1.10: illegal escape\n"+
 			"val y = 2;\n> ab\n")
 }
 
@@ -134,8 +134,8 @@ func TestScriptCommentsAndTrailerEchoed(t *testing.T) {
 
 func TestScriptLexErrorIsOutput(t *testing.T) {
 	exec := scripted{"val y = 2;": "fine"}
-	checkScript(t, exec, "val x = ?;\nval y = 2;\n",
-		"val x = ?;\n> t.smli:1.9: illegal character\n"+
+	checkScript(t, exec, "val s = \"\\q\";\nval y = 2;\n",
+		"val s = \"\\q\";\n> t.smli:1.10: illegal escape\n"+
 			"val y = 2;\n> fine\n")
 }
 

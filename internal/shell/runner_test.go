@@ -71,11 +71,11 @@ func TestRunnerCommentSpansLines(t *testing.T) {
 }
 
 func TestRunnerLexError(t *testing.T) {
-	out, count, err := run(t, "val x = ?;\nval y = 2;\n")
+	out, count, err := run(t, "val s = \"\\q\";\nval y = 2;\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "stdIn:1.9: illegal character\n<val y = 2;>\n"
+	want := "stdIn:1.10: illegal escape\n<val y = 2;>\n"
 	if out != want || count != 1 {
 		t.Errorf("got %q (count %d), want %q (count 1)",
 			out, count, want)
@@ -109,7 +109,8 @@ func TestKernelExecute(t *testing.T) {
 	if got := k.Execute("val x = 1;"); got != want0 {
 		t.Errorf("got %q, want %q", got, want0)
 	}
-	want := "stdIn:1.9: illegal character"
+	want := "stdIn:1.9-1.9 Lexical error at line 1, column 9.  " +
+		"Encountered: '?' (63),\n  raised at: stdIn:1.9-1.9"
 	if got := k.Execute("val x = ?;"); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

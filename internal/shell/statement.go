@@ -36,7 +36,8 @@ import (
 // parentheses, brackets, braces, or a let/sig ... end construct.
 // Input that ends inside a string, comment, or quoted identifier
 // is returned as incomplete text, since more input could complete
-// it; other lexical errors are returned as errors.
+// it; an illegal character is left for the statement to report;
+// other lexical errors are returned as errors.
 func Split(name, src string) ([]string, string, error) {
 	l := parse.NewLexer(name, src)
 	runes := []rune(src)
@@ -48,6 +49,12 @@ func Split(name, src string) ([]string, string, error) {
 			var perr *parse.Error
 			if errors.As(err, &perr) && perr.Unclosed {
 				break
+			}
+			if perr != nil && perr.Msg == "illegal character" {
+				// The lexer has moved past the character, so the
+				// statement still ends at its ";", and reports the
+				// error when it runs.
+				continue
 			}
 			return stmts, string(runes[begin:]), err
 		}

@@ -1594,12 +1594,58 @@ func (k *Kernel) lexValidate(stmt string) string {
 	for {
 		tok, err := l.Next()
 		if err != nil {
+			var lexErr *parse.Error
+			if errors.As(err, &lexErr) && lexErr.Msg == "illegal character" {
+				if msg, ok := lexicalError(stmt, lexErr.Span.Start); ok {
+					return msg
+				}
+			}
 			return err.Error()
 		}
 		if tok.Kind == token.EOF {
 			return ""
 		}
 	}
+}
+
+// lexicalError formats an illegal character in a statement as
+// morel-java's lexer reports it:
+//
+//	stdIn:1.3-1.3 Lexical error at line 1, column 3.  Encountered: '\\' (92),
+//	  raised at: stdIn:1.3-1.3
+func lexicalError(stmt string, p token.Pos) (string, bool) {
+	lines := strings.Split(stmt, "\n")
+	if p.Line < 1 || p.Line > len(lines) {
+		return "", false
+	}
+	line := []rune(lines[p.Line-1])
+	if p.Col < 1 || p.Col > len(line) {
+		return "", false
+	}
+	c := line[p.Col-1]
+	pos := fmt.Sprintf("stdIn:%d.%d-%d.%d", p.Line, p.Col, p.Line, p.Col)
+	return fmt.Sprintf("%s Lexical error at line %d, column %d.  "+
+		"Encountered: '%s' (%d),\n  raised at: %s",
+		pos, p.Line, p.Col, javaCCEscape(c), c, pos), true
+}
+
+// javaCCEscapes are the escapes that JavaCC's lexer uses for
+// characters in an error message.
+var javaCCEscapes = map[rune]string{
+	'\b': `\b`, '\t': `\t`, '\n': `\n`, '\f': `\f`, '\r': `\r`,
+	'"': `\"`, '\'': `\'`, '\\': `\\`,
+}
+
+// javaCCEscape escapes a character as JavaCC's lexer does in an
+// error message.
+func javaCCEscape(c rune) string {
+	if e, ok := javaCCEscapes[c]; ok {
+		return e
+	}
+	if c < 0x20 || c > 0x7e {
+		return fmt.Sprintf(`\u%04x`, c)
+	}
+	return string(c)
 }
 
 // builtinCall matches the expression shape of a call to a

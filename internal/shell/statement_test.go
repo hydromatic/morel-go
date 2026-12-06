@@ -93,6 +93,13 @@ func TestSplitSemicolonInLet(t *testing.T) {
 	checkSplit(t, "[1; 2];", []string{"[1; 2];"}, "")
 }
 
+// An illegal character does not stop the split; the statement
+// reports it when it runs.
+func TestSplitIllegalCharacter(t *testing.T) {
+	checkSplit(t, "val x = ?; val y = 2;",
+		[]string{"val x = ?;", " val y = 2;"}, "")
+}
+
 func TestSplitIncomplete(t *testing.T) {
 	checkSplit(t, "val x = (* unclosed", nil,
 		"val x = (* unclosed")
@@ -103,11 +110,11 @@ func TestSplitIncomplete(t *testing.T) {
 }
 
 func TestSplitError(t *testing.T) {
-	_, _, err := shell.Split("stdIn", "val x = ?;")
+	_, _, err := shell.Split("stdIn", `val s = "\q";`)
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	want := "stdIn:1.9: illegal character"
+	want := "stdIn:1.10: illegal escape"
 	if err.Error() != want {
 		t.Errorf("got %q, want %q", err.Error(), want)
 	}
