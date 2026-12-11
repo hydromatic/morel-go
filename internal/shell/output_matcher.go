@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/hydromatic/morel-go/internal/eval"
+	"github.com/hydromatic/morel-go/internal/parse"
 	"github.com/hydromatic/morel-go/internal/types"
 )
 
@@ -608,6 +609,10 @@ func (sc *valScanner) consumeWord() string {
 	return sc.s[start:sc.pos]
 }
 
+// consumeString consumes a string literal and returns it in a
+// canonical form: a double-quote followed by the unescaped content,
+// as morel-java's OutputMatcher does. Thus "\f" and "\^L", which
+// are two spellings of one character, are equal.
 func (sc *valScanner) consumeString() string {
 	sc.skipSpaces()
 	if sc.pos >= len(sc.s) || sc.s[sc.pos] != '"' {
@@ -622,7 +627,7 @@ func (sc *valScanner) consumeString() string {
 		sc.pos++
 	}
 	sc.pos++
-	return sc.s[start:sc.pos]
+	return `"` + parse.Unquote(sc.s[start:sc.pos])
 }
 
 func (sc *valScanner) consumeNumber() string {

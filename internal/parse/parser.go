@@ -385,25 +385,23 @@ func (p *Parser) expr6() (ast.Expr, error) {
 	return p.leftChain(level6Ops, p.expr7)
 }
 
-// negate9 parses an optional prefix "~" over an atom.
+// negate7a parses an optional prefix "~" over an application, as
+// morel-java's expression7a does.
 //
-// In Standard ML "~" is not prefix syntax; it is an ordinary
-// function, and "~e" is an application of it. So it sits at the head
-// of an application chain and takes only the atom that follows, the
-// same way "type_string" does above: "~f 2" is "(~ f) 2", which does
-// not typecheck, and "~x div 2" is "(~x) div 2", because application
-// binds tighter than any infix operator. It recurses into itself, so
-// "~~x" is a negated negation.
-func (p *Parser) negate9() (ast.Expr, error) {
+// Negation is looser than application -- "~f x" negates the result
+// of "f x" -- but tighter than any infix operator: "~x div 2" is
+// "(~x) div 2", not "~(x div 2)". It recurses into itself, so "~~x"
+// is a negated negation.
+func (p *Parser) negate7a() (ast.Expr, error) {
 	if p.tok.Kind != token.Tilde {
-		return p.atomSuffixed()
+		return p.overChain()
 	}
 	start := p.tok.Span.Start
 	err := p.next()
 	if err != nil {
 		return nil, err
 	}
-	e, err := p.negate9()
+	e, err := p.negate7a()
 	if err != nil {
 		return nil, err
 	}
@@ -412,7 +410,7 @@ func (p *Parser) negate9() (ast.Expr, error) {
 }
 
 func (p *Parser) expr7() (ast.Expr, error) {
-	return p.leftChain(level7Ops, p.overChain)
+	return p.leftChain(level7Ops, p.negate7a)
 }
 
 // overChain parses the "over" level: an application-level
@@ -487,7 +485,7 @@ func (p *Parser) applyChain() (ast.Expr, error) {
 		e = ast.NewTypeStringExp(span, operand)
 	} else {
 		var err error
-		e, err = p.negate9()
+		e, err = p.atomSuffixed()
 		if err != nil {
 			return nil, err
 		}

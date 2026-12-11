@@ -441,6 +441,10 @@ List.foldl (fn (a, b) => b) 0 [1,2,3];
 > val it = 0 : int
 List.foldl (op -) 0 [1,2,3,4];
 > val it = 2 : int
+Sys.plan ();
+> val it =
+>   "apply3(fnValue List.foldl, constant(Int.-), constant(0), constant([1, 2, 3, 4]))"
+>   : string
 
 (*) val foldr : ('a * 'b -> 'b) -> 'b -> 'a list -> 'b
 List.foldr;
@@ -455,6 +459,10 @@ List.foldr (fn (a, b) => b) 0 [1,2,3];
 > val it = 0 : int
 List.foldr (op -) 0 [1,2,3,4];
 > val it = ~2 : int
+Sys.plan ();
+> val it =
+>   "apply3(fnValue List.foldr, constant(Int.-), constant(0), constant([1, 2, 3, 4]))"
+>   : string
 
 (*) val exists : ('a -> bool) -> 'a list -> bool
 List.`exists`;
@@ -500,6 +508,10 @@ List.tabulate (0, let fun fact n = if n = 0 then 1 else n * fact (n - 1) in fact
 List.tabulate (~1, let fun fact n = if n = 0 then 1 else n * fact (n - 1) in fact end);
 > uncaught exception Size [size]
 >   raised at: stdIn:1.1-1.87
+Sys.plan ();
+> val it =
+>   "apply2(fnValue List.tabulate, constant(-1), letRec(stack(offset 1, name fact)))"
+>   : string
 
 (*) val collate : ('a * 'a -> order) -> 'a list * 'a list -> order
 List.collate;

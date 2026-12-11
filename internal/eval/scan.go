@@ -194,8 +194,10 @@ func scanDigits(s *charSource, base int, signed bool) (string, bool) {
 			s.advance()
 		}
 	}
-	if base == hexBase {
-		skipHexPrefix(s, signed)
+	if !signed {
+		skipWordPrefix(s, base)
+	} else if base == hexBase {
+		skipHexPrefix(s)
 	}
 	var digits []rune
 	for digitVal(s.peek(), base) >= 0 {
@@ -205,22 +207,47 @@ func scanDigits(s *charSource, base int, signed bool) (string, bool) {
 	return string(digits), negative
 }
 
-// skipHexPrefix moves the cursor past a "0x" prefix, or "0wx" for
-// a word. If what follows is not a hexadecimal digit the "0" is a
-// digit and the "x" is not ours, so the cursor does not move.
-func skipHexPrefix(s *charSource, signed bool) {
+// skipHexPrefix moves the cursor past a "0x" prefix of an integer.
+// If what follows is not a hexadecimal digit the "0" is a digit and
+// the "x" is not ours, so the cursor does not move.
+func skipHexPrefix(s *charSource) {
 	if s.peek() != '0' {
 		return
 	}
 	start := s.mark()
 	s.advance()
-	if !signed && (s.peek() == 'w' || s.peek() == 'W') {
-		s.advance()
-	}
 	if s.peek() == 'x' || s.peek() == 'X' {
 		s.advance()
 	}
 	if digitVal(s.peek(), hexBase) < 0 {
+		s.reset(start)
+	}
+}
+
+// skipWordPrefix moves the cursor past the prefix of a word, as
+// morel-java's Word.scan does: "0w" in any radix, and "0x" or "0wx"
+// in hexadecimal. If what follows is not a digit the "0" is a digit
+// and the rest is not ours, so the cursor does not move.
+func skipWordPrefix(s *charSource, base int) {
+	if s.peek() != '0' {
+		return
+	}
+	start := s.mark()
+	s.advance()
+	isX := func() bool { return s.peek() == 'x' || s.peek() == 'X' }
+	switch {
+	case s.peek() == 'w':
+		s.advance()
+		if base == hexBase && isX() {
+			s.advance()
+		}
+	case base == hexBase && isX():
+		s.advance()
+	default:
+		s.reset(start)
+		return
+	}
+	if digitVal(s.peek(), base) < 0 {
 		s.reset(start)
 	}
 }
@@ -639,7 +666,7 @@ func stringFromStringFn(arg Val) (Val, error) {
 // one. As for scanChar, a failed read leaves the cursor where it
 // started.
 //
-// A C constant admits an unescaped single quote but not an
+// As in morel-java, it admits an unescaped single quote and an
 // unescaped double quote.
 func scanCChar(s *charSource) (rune, bool) {
 	start := s.mark()
@@ -648,7 +675,7 @@ func scanCChar(s *charSource) (rune, bool) {
 	case c == noChar:
 		return 0, false
 	case c != '\\':
-		if !isPrintChar(c) || c == '"' {
+		if !isPrintChar(c) {
 			return 0, false
 		}
 		s.advance()
@@ -666,7 +693,9 @@ func scanCChar(s *charSource) (rune, bool) {
 	switch {
 	case s.peek() == 'x':
 		s.advance()
-		return scanCCharCode(s, start, hexBase, hexDigits)
+		// As many hexadecimal digits as follow; there must be at
+		// least one, and the code is range-checked after.
+		return scanCCharCode(s, start, hexBase, math.MaxInt)
 	case s.peek() >= '0' && s.peek() <= '7':
 		return scanCCharCode(s, start, octalBase, octalDigits)
 	}
@@ -676,12 +705,15 @@ func scanCChar(s *charSource) (rune, bool) {
 
 // scanCCharCode reads up to maxDigits digits of a numeric C
 // escape in the given base. Unlike an SML escape, whose length is
-// fixed, a C escape takes as many digits as it can.
+// fixed, a C escape takes as many digits as it can: a hexadecimal
+// one is greedy, then range-checked.
 func scanCCharCode(s *charSource, start Val, base, maxDigits int,
 ) (rune, bool) {
 	code, n := 0, 0
 	for n < maxDigits && digitVal(s.peek(), base) >= 0 {
-		code = code*base + digitVal(s.peek(), base)
+		if code <= int(maxCharVal) {
+			code = code*base + digitVal(s.peek(), base)
+		}
 		s.advance()
 		n++
 	}

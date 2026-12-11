@@ -378,11 +378,10 @@ func (p *Parser) datatypeBind() (ast.DatatypeBind, error) {
 	if err != nil {
 		return ast.DatatypeBind{}, err
 	}
-	err = p.expect(token.Ident)
+	name, err := p.bindName()
 	if err != nil {
 		return ast.DatatypeBind{}, err
 	}
-	name := p.tok.Text
 	err = p.next()
 	if err != nil {
 		return ast.DatatypeBind{}, err
@@ -417,12 +416,25 @@ func (p *Parser) datatypeBind() (ast.DatatypeBind, error) {
 	}, nil
 }
 
-func (p *Parser) conBind() (ast.ConBind, error) {
+// bindName is the name that the current token declares, which may
+// be back-tick-quoted, as in "datatype `foo bar` = `Foo Bar`". It
+// does not advance.
+func (p *Parser) bindName() (string, error) {
+	if p.tok.Kind == token.QuotedIdent {
+		return unquoteIdent(p.tok.Text), nil
+	}
 	err := p.expect(token.Ident)
+	if err != nil {
+		return "", err
+	}
+	return p.tok.Text, nil
+}
+
+func (p *Parser) conBind() (ast.ConBind, error) {
+	name, err := p.bindName()
 	if err != nil {
 		return ast.ConBind{}, err
 	}
-	name := p.tok.Text
 	err = p.next()
 	if err != nil {
 		return ast.ConBind{}, err

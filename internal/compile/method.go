@@ -57,12 +57,13 @@ type MethodInfo struct {
 
 // methodCandidate is a registered method: the structure whose member
 // implements it, the head type constructor it dispatches on, and
-// whether its parameter is a tuple (so the receiver splices in).
+// the arity of its parameter if that is a tuple (so the receiver
+// splices in), or 0 if it is not.
 type methodCandidate struct {
 	structure    string
 	receiverHead string
 	target       string
-	paramIsTuple bool
+	paramArity   int
 	// resultHead is the head type constructor of what the method
 	// returns, which is the receiver's head when the call is itself
 	// the receiver of another: "xs.drop(2).drop 1". It is "" for a
@@ -110,12 +111,12 @@ func NewMethodRegistry(sys *types.System,
 			// signature can only write "bag".
 			t = ct
 		}
-		recv, isTuple := receiverPart(t)
+		recv, arity := receiverPart(t)
 		reg.byName[mi.Name] = append(reg.byName[mi.Name], methodCandidate{
 			structure:    mi.Structure,
 			receiverHead: typeHead(recv),
 			target:       mi.Target,
-			paramIsTuple: isTuple,
+			paramArity:   arity,
 			resultHead:   resultHead(t),
 		})
 	}
@@ -124,17 +125,17 @@ func NewMethodRegistry(sys *types.System,
 }
 
 // receiverPart returns a method's receiver type — its parameter, or
-// the first element when the parameter is a tuple — and whether the
-// parameter was a tuple.
-func receiverPart(t types.Type) (types.Type, bool) {
+// the first element when the parameter is a tuple — and the tuple's
+// arity, or 0 if the parameter is not a tuple.
+func receiverPart(t types.Type) (types.Type, int) {
 	fn, ok := t.(*types.Fn)
 	if !ok {
-		return t, false
+		return t, 0
 	}
 	if tup, ok := fn.Param.(*types.Tuple); ok && len(tup.Args) > 0 {
-		return tup.Args[0], true
+		return tup.Args[0], len(tup.Args)
 	}
-	return fn.Param, false
+	return fn.Param, 0
 }
 
 // relationalStructure is the structure whose aggregates work on a
@@ -194,23 +195,29 @@ func (reg *MethodRegistry) desugarHead(apply *ast.Apply, name string,
 		member = ast.NewID(span, cand.target)
 	}
 	return postfixCall(span, member, receiver, apply.Arg,
-		cand.paramIsTuple), true
+		cand.paramArity), true
 }
 
 // postfixCall builds the call that "receiver.f arg" desugars to,
 // given the function the method resolved to.
 func postfixCall(span token.Span, fn, receiver, arg ast.Expr,
-	paramIsTuple bool,
+	paramArity int,
 ) ast.Expr {
 	if lit, isLit := arg.(*ast.Literal); isLit &&
 		lit.Kind == ast.UnitLiteralOp {
 		// receiver.f () → f receiver
 		return ast.NewApply(span, fn, receiver)
 	}
-	if paramIsTuple {
-		// receiver.f arg → f (receiver, arg)
+	if paramArity > 0 {
+		// receiver.f arg → f (receiver, arg). A tuple argument
+		// "(a, b)" could mean "f (receiver, a, b)" or "f (receiver,
+		// (a, b))", and the number of parameters says which, as in
+		// morel-java: a function of three takes the receiver and
+		// both, and a function of two takes the receiver and the
+		// pair.
 		elems := []ast.Expr{receiver}
-		if tup, isTuple := arg.(*ast.Tuple); isTuple {
+		if tup, isTuple := arg.(*ast.Tuple); isTuple &&
+			paramArity != 2 {
 			elems = append(elems, tup.Args...)
 		} else {
 			elems = append(elems, arg)
@@ -291,7 +298,7 @@ func (r *typeResolver) registerUserMethods(decl *ast.FunDecl) {
 		switch pat := unwrapPat(bind.Matches[0].Pats[0]).(type) {
 		case *ast.IDPat:
 			if pat.Name == selfName {
-				r.userMethods[bind.Matches[0].Name] = false
+				r.userMethods[bind.Matches[0].Name] = 0
 			}
 		case *ast.TuplePat:
 			if len(pat.Args) == 0 {
@@ -299,7 +306,7 @@ func (r *typeResolver) registerUserMethods(decl *ast.FunDecl) {
 			}
 			if id, isID := unwrapPat(pat.Args[0]).(*ast.IDPat); isID &&
 				id.Name == selfName {
-				r.userMethods[bind.Matches[0].Name] = true
+				r.userMethods[bind.Matches[0].Name] = len(pat.Args)
 			}
 		}
 	}
@@ -380,10 +387,10 @@ func (r *typeResolver) methodApply(env typeEnv, apply *ast.Apply,
 	// first parameter is "self" -- dispatches on the name alone;
 	// there is only ever one of them, so the receiver's type says
 	// nothing that its parameter does not.
-	if paramIsTuple, isUser := r.userMethods[name]; isUser {
+	if paramArity, isUser := r.userMethods[name]; isUser {
 		span := apply.Span()
 		return postfixCall(span, ast.NewID(span, name), receiver,
-			apply.Arg, paramIsTuple), true, nil
+			apply.Arg, paramArity), true, nil
 	}
 	vReceiver := r.u.Variable()
 	err := r.deduceExp(env, receiver, vReceiver)

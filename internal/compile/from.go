@@ -237,7 +237,7 @@ func (st *fromState) step(step ast.FromStep) error {
 	case *ast.ComputeStep:
 		// A standalone "compute" (not absorbed by a group) reduces
 		// the whole input to a scalar.
-		fields, err := r.deduceCompute(st.env, s.Exp, nil, nil,
+		fields, err := r.deduceCompute(st.rootEnv, st.env, s.Exp, nil, nil,
 			st.elemTerm(), r.orDefaultOrd(st.ord))
 		if err != nil {
 			return err
@@ -349,7 +349,7 @@ func (st *fromState) scanStep(s *ast.Scan) error {
 func (st *fromState) groupStep(g *ast.GroupStep,
 	compute *ast.ComputeStep,
 ) error {
-	fields, elem, err := st.r.deduceGroup(st.env, g, compute,
+	fields, elem, err := st.r.deduceGroup(st.rootEnv, st.env, g, compute,
 		st.fields, st.elemTerm(), st.r.orDefaultOrd(st.ord))
 	if err != nil {
 		return err

@@ -697,6 +697,9 @@ Real.fromManExp;
 > val it = fn : {exp:int, man:real} -> real
 Real.fromManExp {man = 1.0, exp = 0};
 > val it = 1 : real
+Sys.plan ();
+> val it = "apply(fnValue Real.fromManExp, argCode constant([0, 1.0]))"
+>   : string
 Real.fromManExp {man = ~1.0, exp = 0};
 > val it = ~1 : real
 Real.fromManExp {man = 1.0, exp = 2};
@@ -955,6 +958,8 @@ real;
 > val it = fn : int -> real
 real ~2;
 > val it = ~2 : real
+Sys.plan ();
+> val it = "apply(fnValue real, argCode constant(-2))" : string
 
 (*  "fromString s" scans a `real` value from a string. Returns `SOME(r)` if a
  *  `real` value can be scanned from a prefix of `s`, ignoring any initial

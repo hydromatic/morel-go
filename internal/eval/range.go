@@ -601,6 +601,13 @@ func RangeFlatten(d *Discrete) Fn {
 
 // rangeRangesFn is "Range.ranges cs": the list of ranges in a set.
 func rangeRangesFn(arg Val) (Val, error) {
+	return RangeRangesFn(arg)
+}
+
+// RangeRangesFn is "ranges s" on a continuous or discrete set: the
+// list of the set's ranges. The kernel binds it as the discrete-set
+// overload of "Range.ranges".
+func RangeRangesFn(arg Val) (Val, error) {
 	return setRangeList(arg), nil
 }
 
@@ -630,6 +637,13 @@ func RangeToList(d *Discrete) Fn {
 // rangeComplementFn is "Range.complement cs": the continuous set of
 // everything not in cs.
 func rangeComplementFn(arg Val) (Val, error) {
+	return RangeComplementFn(arg)
+}
+
+// RangeComplementFn is "complement cs" on a continuous set. The
+// kernel binds it as the continuous-set overload of
+// "Range.complement".
+func RangeComplementFn(arg Val) (Val, error) {
 	ranges := setRangeList(arg)
 	ivs := make([]interval, len(ranges))
 	for i, r := range ranges {

@@ -221,3 +221,27 @@ func (c *caseCode) Describe() string {
 	return word + "(fnCode " + b.String() + ", argCode " +
 		c.scrutinee.Describe() + ")"
 }
+
+// VariantConPat matches a value of the variant datatype against one
+// of its constructors. A variant is not stored as a constructor
+// value, so Constructor, which the compiler supplies, reads which
+// constructor built it and the argument to match; Arg is nil for a
+// nullary constructor.
+type VariantConPat struct {
+	Name        string
+	Arg         Pat
+	Constructor func(Variant) (string, Val)
+}
+
+// Match implements Pat.
+func (p VariantConPat) Match(v Val, f *Frame) bool {
+	variant, ok := v.(Variant)
+	if !ok {
+		return false
+	}
+	name, arg := p.Constructor(variant)
+	if name != p.Name {
+		return false
+	}
+	return p.Arg == nil || p.Arg.Match(arg, f)
+}

@@ -185,12 +185,12 @@ func charToStringFn(arg Val) (Val, error) {
 	return CharToString(asChar(arg)), nil
 }
 
-// Bases and digit widths of the numeric C escapes.
+// Bases of the numeric C escapes, and the width of an octal one; a
+// hexadecimal one takes as many digits as follow it.
 const (
 	octalBase   = 8
 	hexBase     = 16
 	octalDigits = 3
-	hexDigits   = 2
 )
 
 // charToCStringFn is "Char.toCString c": the character in C string

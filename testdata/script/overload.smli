@@ -404,6 +404,30 @@ from e in (from x in [1, 2, 3] unorder)
  group {} compute Test.listSum over e;
 > val it = [6] : int bag
 
+(*) Test.overSum selects bag variant in bag context
+from e in (from x in [1, 2, 3] unorder)
+ group {} compute Test.overSum over e;
+> stdIn:2.24-2.31 Error: no field 'overSum' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:2.24-2.31
+
+(*) Test.overSum selects list variant in list context
+from e in [1, 2, 3]
+ group {} compute Test.overSum over e;
+> stdIn:2.24-2.31 Error: no field 'overSum' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:2.24-2.31
+
+(*) Test.overCount selects bag variant in bag context (returns count)
+from e in (from x in [1, 2, 3] unorder)
+ group {} compute Test.overCount over e;
+> stdIn:2.24-2.33 Error: no field 'overCount' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:2.24-2.33
+
+(*) Test.overCount selects list variant in list context (returns count + 1000)
+from e in [1, 2, 3]
+ group {} compute Test.overCount over e;
+> stdIn:2.24-2.33 Error: no field 'overCount' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:2.24-2.33
+
 (*) A user-defined aggregate works regardless of its collection kind.
 let
   fun count_list list = List.length list
@@ -441,6 +465,26 @@ from e in [1, 2, 3] into Test.listSum;
 (*) Test.listSum into, with bag input (should still work)
 from e in (from x in [1, 2, 3] unorder) into Test.listSum;
 > val it = 6 : int
+
+(*) Test.overSum into, selects bag variant in bag context
+from e in (from x in [1, 2, 3] unorder) into Test.overSum;
+> stdIn:1.51-1.58 Error: no field 'overSum' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:1.51-1.58
+
+(*) Test.overSum into, selects list variant in list context
+from e in [1, 2, 3] into Test.overSum;
+> stdIn:1.31-1.38 Error: no field 'overSum' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:1.31-1.38
+
+(*) Test.overCount into, selects bag variant in bag context (returns count)
+from e in (from x in [1, 2, 3] unorder) into Test.overCount;
+> stdIn:1.51-1.60 Error: no field 'overCount' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:1.51-1.60
+
+(*) Test.overCount into, selects list variant in list context (returns count + 1000)
+from e in [1, 2, 3] into Test.overCount;
+> stdIn:1.31-1.40 Error: no field 'overCount' in type '{bagSum:'a bag -> 'a, foo:int -> int, highlight:string -> string, listSum:'b list -> 'b, tick:'c -> 'c, ticks:unit -> int, zeroTicks:unit -> unit}'
+>   raised at: stdIn:1.31-1.40
 
 Sys.unset "excludeStructures";
 > val it = () : unit

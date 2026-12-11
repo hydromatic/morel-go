@@ -688,11 +688,42 @@ val mi2: typeof mi = 6;
 val mi3 = 6 : typeof mi;
 > val mi3 = 6 : myInt
 
+(* A type declaration may use 'typeof'. A name in the body of one refers to
+ * the environment before the declaration -- that is what makes 'type t = t'
+ * mean "the previous t" -- so the expression cannot mention what the
+ * declaration binds, and its type is deduced on its own. *)
+type t = typeof mi;
+> type t = myInt
+val tv: t = 7;
+> val tv = 7 : t
+
 (*) The expression need not be a name.
 type pair = typeof (1, "a");
 > type pair = int * string
 val pv: pair = (2, "b");
 > val pv = (2,"b") : pair
+
+(*) A datatype constructor's argument type may use it too.
+datatype box = BOX of typeof mi;
+> datatype box = BOX of myInt
+BOX 3;
+> val it = BOX 3 : box
+
+(* Deduction may rewrite the expression -- an 'order' step is copied so that
+ * its warning can be attached -- so the type is read from the declaration the
+ * nested deduction returned, not from the node it was given. *)
+type ordered = typeof (from i in [1,2] order {b = i, a = i});
+> stdIn:1.46-1.60 Warning: Sorting on a record whose fields are not in alphabetical order. Sort order may not be what you expect.
+>   raised at: stdIn:1.46-1.60
+> type ordered = int list
+
+(* The expression is deduced once, however many times the declaration asks
+ * for its type. A datatype converts a constructor's argument twice, and
+ * without memoizing, the warning above would be reported twice. *)
+datatype orderedBox = OB of typeof (from i in [1,2] order {b = i, a = i});
+> stdIn:1.59-1.73 Warning: Sorting on a record whose fields are not in alphabetical order. Sort order may not be what you expect.
+>   raised at: stdIn:1.59-1.73
+> datatype orderedBox = OB of int list
 
 (* The rule that a name refers to the environment before the declaration
  * applies here as everywhere, so 'typeof' cannot see what is being
@@ -806,8 +837,12 @@ f2 {a = 2, b = 6};
 
 Sys.set ("matchCoverageEnabled", false);
 > val it = () : unit
+fun f3 {a = 1, b} = b * 2;
+> val f3 = fn : {a:int, b:int} -> int
 Sys.unset "matchCoverageEnabled";
 > val it = () : unit
+f3 {a = 1, b = 6};
+> val it = 12 : int
 
 (* The following correctly throws
  *   unbound variable or constructor: a
@@ -907,6 +942,9 @@ first_pair [("a","b"),("c","d")];
 first_pair [("a",true),("c",false)];
 > stdIn:1.1-1.36 Error: Cannot deduce type: conflict: string vs bool
 >   raised at: stdIn:1.1-1.36
+first_pair (bag [("a","b"),("c","d")]);
+> stdIn:1.1-1.39 Error: Cannot deduce type: conflict: ('a * 'a) list vs 'b bag
+>   raised at: stdIn:1.1-1.39
 
 (* Function that uses its argument in a query and therefore requires
  * it to be a list or a bag. With no other constraints, the argument
@@ -1567,8 +1605,18 @@ let  val i0 = 0; val i1 = 1; val i2 = 2; val i3 = 3; val i4 = i2 * i2; val i5 = 
 >   : int * int * int * int * int * int * int * int * int * int * int * int
 >      * int * int * int * int * int * int * int * int * int * int * int * int
 >      * int * int * int * int * int * int
+
+(* A type alias's body may not use a type variable that is not in the head;
+ * declare it, e.g. `type 'a my_list = ...`. *)
+type my_list = 'a list;
+> stdIn:1.16-1.18 Error: unbound type variable in type declaration: 'a
+>   raised at: stdIn:1.16-1.18
 type 'a my_list = 'a list;
 > type 'a my_list = 'a list
+(*) The body uses 'b, which is not in the head.
+type 'a bad = 'a -> 'b;
+> stdIn:1.21-1.23 Error: unbound type variable in type declaration: 'b
+>   raised at: stdIn:1.21-1.23
 type ('a, 'b) good = 'a -> 'b;
 > type ('a,'b) good = 'a -> 'b
 (*) A head type variable need not be used in the body; 'a is unused here.

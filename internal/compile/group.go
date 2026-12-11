@@ -35,8 +35,10 @@ const elementsName = "elements"
 // the collection of grouped rows. The output row is the keys, or
 // the keys and aggregates together when there is a compute; its
 // orderedness is the input's, so the caller leaves it unchanged.
-// It returns the row's fields and element type.
-func (r *typeResolver) deduceGroup(stepEnv typeEnv,
+// It returns the row's fields and element type. stepEnv has the
+// input row's variables in scope; rootEnv, the environment outside
+// the query, does not.
+func (r *typeResolver) deduceGroup(rootEnv, stepEnv typeEnv,
 	group *ast.GroupStep, compute *ast.ComputeStep,
 	rowFields []labelTerm, inputElem, inputOrd unify.Term,
 ) ([]labelTerm, unify.Term, error) {
@@ -51,7 +53,7 @@ func (r *typeResolver) deduceGroup(stepEnv typeEnv,
 	fields := keyFields
 	elem := keyElem
 	if compute != nil {
-		aggFields, err := r.deduceCompute(stepEnv, compute.Exp,
+		aggFields, err := r.deduceCompute(rootEnv, stepEnv, compute.Exp,
 			keyFields, rowFields, inputElem, inputOrd)
 		if err != nil {
 			return nil, nil, err
@@ -82,17 +84,21 @@ func (r *typeResolver) deduceGroup(stepEnv typeEnv,
 // or a single aggregate — returning the aggregate fields. The
 // clause is typed in an environment extended with the group keys
 // and "elements" bound to the input collection.
-func (r *typeResolver) deduceCompute(stepEnv typeEnv,
+//
+// The input row's variables are not in scope in the clause itself,
+// only in an aggregate's argument: in "group p.r compute {x = p.r}"
+// the second "p" is unbound, as it is in morel-java.
+func (r *typeResolver) deduceCompute(rootEnv, stepEnv typeEnv,
 	computeExp ast.Expr, keyFields, rowFields []labelTerm,
 	inputElem, inputOrd unify.Term,
 ) ([]labelTerm, error) {
-	aggEnv := bindFields(stepEnv, keyFields)
+	aggEnv := bindFields(rootEnv, keyFields)
 	// An aggregate's argument is typed per input row, with the keys
 	// in scope too: a key's value for a row is its group's. A
 	// variable of the row hides a key of the same name.
 	frame := &computeFrame{
 		elem: inputElem, ord: inputOrd,
-		argEnv: bindFields(aggEnv, rowFields),
+		argEnv: bindFields(bindFields(stepEnv, keyFields), rowFields),
 	}
 	r.computeFrames = append(r.computeFrames, frame)
 	defer func() {

@@ -57,9 +57,17 @@ func ConstantChar(c rune) Code {
 	return &constantCode{v: c, isChar: true}
 }
 
+// NamedConstant returns code that yields a built-in function, which
+// the plan shows by name, as "constant(String.size)".
+func NamedConstant(v Val, name string) Code {
+	return &constantCode{v: v, name: name}
+}
+
 type constantCode struct {
 	v      Val
 	isChar bool
+	// name is the built-in function the value is, or "".
+	name string
 }
 
 func (c *constantCode) Eval(*Frame) (Val, error) {
@@ -67,6 +75,9 @@ func (c *constantCode) Eval(*Frame) (Val, error) {
 }
 
 func (c *constantCode) Describe() string {
+	if c.name != "" {
+		return "constant(" + c.name + ")"
+	}
 	if c.isChar {
 		if r, ok := c.v.(rune); ok {
 			return "constant(" + string(r) + ")"

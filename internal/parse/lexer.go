@@ -29,12 +29,16 @@ import (
 // Error is a lexical or syntax error at a source position.
 // Unclosed reports that the input ended inside a construct (a
 // string, comment, or quoted identifier); more input could
-// complete it.
+// complete it. Reported marks an error in what the user wrote, as
+// opposed to a gap in this parser's grammar, which the shell
+// reports as morel-java does ("stdIn:1.2-1.5 Error: ...") even in
+// a script.
 type Error struct {
 	Name     string
 	Msg      string
 	Span     token.Span
 	Unclosed bool
+	Reported bool
 }
 
 func (e *Error) Error() string {

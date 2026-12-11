@@ -87,6 +87,10 @@ Vector.tabulate;
 > val it = fn : int * (int -> 'a) -> 'a vector
 Vector.tabulate (5, let fun fact n = if n = 0 then 1 else n * fact (n - 1) in fact end);
 > val it = #[1,1,2,6,24] : int vector
+Sys.plan ();
+> val it =
+>   "apply2(fnValue Vector.tabulate, constant(5), letRec(stack(offset 1, name fact)))"
+>   : string
 
 (*) Vector.length : 'a vector -> int
 Vector.length;
@@ -202,6 +206,10 @@ Vector.foldl;
 > val it = fn : ('a * 'b -> 'b) -> 'b -> 'a vector -> 'b
 Vector.foldl (op +) 0 (Vector.fromList [2,3,4]);
 > val it = 9 : int
+Sys.plan ();
+> val it =
+>   "apply3(fnValue Vector.foldl, constant(Int.+), constant(0), constant([2, 3, 4]))"
+>   : string
 
 (*) Vector.foldr  : ('a * 'b -> 'b) -> 'b -> 'a vector -> 'b
 Vector.foldr;

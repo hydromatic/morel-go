@@ -433,6 +433,8 @@ String.toString ("a" ^ str (chr 200));
 > val it = "a\\200" : string
 String.toString "";
 > val it = "" : string
+"a\nb".toString ();
+> val it = "a\\nb" : string
 
 (* [scan getc strm] scans a sequence of printable characters, converting SML
  * escape sequences into the characters they denote. Like Char.scan, it does
@@ -491,6 +493,10 @@ String.scan (reader "a\\uD800c") 0;
 > val it = SOME ("a",1) : (string * int) option
 String.scan (reader "a\\") 0;
 > val it = SOME ("a",1) : (string * int) option
+
+(*) A character that came from an escape sequence need not be printable.
+String.scan (reader "\\255") 0;
+> val it = SOME ("\195\191",4) : (string * int) option
 String.scan (reader "\\127x") 0;
 > val it = SOME ("\127x",5) : (string * int) option
 
@@ -569,6 +575,8 @@ String.toCString ("a" ^ str (chr 200));
 > val it = "a\\310" : string
 String.toCString "";
 > val it = "" : string
+"a\nb".toCString ();
+> val it = "a\\nb" : string
 
 (* [fromCString s] scans s as a string in the C language. Unlike fromString,
  * it returns NONE unless the whole of s is scanned. *)
@@ -586,6 +594,10 @@ String.fromCString "\\1\\2";
 > val it = SOME "\^A\^B" : string option
 String.fromCString "a\\?b";
 > val it = SOME "a?b" : string option
+
+(*) C allows an unescaped double-quote and single quote.
+String.fromCString "a\"b";
+> val it = SOME "a\"b" : string option
 String.fromCString "a'b";
 > val it = SOME "a'b" : string option
 
@@ -599,7 +611,15 @@ String.fromCString "ab\n";
 > val it = NONE : string option
 String.fromCString "a\\";
 > val it = NONE : string option
+
+(*) The numeric escapes are greedy, then range-checked.
+String.fromCString "a\\x41b";
+> val it = NONE : string option
 String.fromCString "\\778";
 > val it = SOME "?8" : string option
+
+(*) toCString and fromCString are inverses.
+String.fromCString (String.toCString ("a\nb\"c'd?e" ^ str (chr 200)));
+> val it = SOME "a\nb\"c'd?e\195\136" : string option
 
 (*) End string.smli

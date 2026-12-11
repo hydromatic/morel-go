@@ -141,6 +141,13 @@ type Kernel struct {
 	// typeofTypes caches the type deduced for the expression of a
 	// "typeof" in a type declaration; see deduceTypeof.
 	typeofTypes map[ast.Expr]types.Type
+	// typeofAliased is the type of such an expression with its
+	// aliases kept, which the declaration's echo shows.
+	typeofAliased map[ast.Expr]types.Type
+	// typeofWarnings are the warnings that deducing those
+	// expressions produced, which the declaration reports before
+	// its echo; see typeofEcho.
+	typeofWarnings []compile.Warning
 	// bootBindings and bootValues snapshot the environment at the
 	// end of boot; the Datalog built-ins compile their translated
 	// programs against it, so user bindings are not visible to
@@ -269,13 +276,25 @@ func NewKernel(name string) *Kernel {
 	maps.Copy(values, k.datalogBuiltins())
 	// The use implementations execute files in this session.
 	maps.Copy(values, k.useBuiltins())
+	// "@", "^", "o" and "before" are bound under their bare names
+	// too, as morel-java binds them, so that "`o`" and "before",
+	// written as values, are the operators.
+	for bare, name := range map[string]string{
+		"@": "op @", "^": "op ^", "before": "General.before", "o": "op o",
+	} {
+		if v, ok := values[name]; ok {
+			values[bare] = v
+		}
+	}
 	// The internal extent builtin backs sourceless query scans.
 	values[compile.ExtentName] = eval.Fn(eval.ExtentValues)
 	// The internal raise builtin backs the "raise" expression.
 	values[compile.RaiseName] = eval.Fn(eval.RaiseFn)
 	// The Range.contains overloads on sets (OverloadMethods).
+	values[compile.CsComplementName] = eval.Fn(eval.RangeComplementFn)
 	values[compile.CsContainsName] = eval.RangeSetContainsFn
 	values[compile.DsContainsName] = eval.RangeSetContainsFn
+	values[compile.DsRangesName] = eval.Fn(eval.RangeRangesFn)
 	// A placeholder: the compiler replaces it with the form that
 	// knows the element type, since a complement needs to step.
 	values[compile.DsComplementName] = eval.RangeDiscreteComplement(nil)
@@ -296,6 +315,7 @@ func NewKernel(name string) *Kernel {
 	// global datasets, no user bindings or overloads — so
 	// Sys.clearEnv can restore exactly it.
 	k.typeofTypes = map[ast.Expr]types.Type{}
+	k.typeofAliased = map[ast.Expr]types.Type{}
 	sys.SetTypeofResolver(k.deduceTypeof)
 	// Everything bound by now is the standard basis: a condition on
 	// a checked type may refer to it, because it cannot be re-bound
@@ -426,6 +446,11 @@ func (k *Kernel) Execute(stmt string) string {
 		// A parse failure is silent in script mode (the grammar
 		// gap inventory records it); the interactive shell shows
 		// it.
+		var perr *parse.Error
+		if errors.As(err, &perr) && perr.Reported {
+			pos := "stdIn:" + perr.Span.String()
+			return pos + " Error: " + perr.Msg + "\n  raised at: " + pos
+		}
 		k.recordGap(err.Error())
 		if k.config.ShowUnsupported {
 			return err.Error()
@@ -456,6 +481,9 @@ func (k *Kernel) typeofAsType(exp ast.Expr) (ast.Type, error) {
 	t, err := k.deduceTypeof(exp)
 	if err != nil {
 		return nil, err
+	}
+	if a, ok := k.typeofAliased[exp]; ok {
+		t = a
 	}
 	return parse.TypeString(k.name, t.String())
 }
@@ -534,7 +562,27 @@ func (k *Kernel) deduceTypeof(exp ast.Expr) (types.Type, error) {
 		return nil, err
 	}
 	k.typeofTypes[exp] = t
+	// The echo shows the type the expression was shown to have,
+	// aliases and all: "typeof mi", where mi is a myInt, is myInt.
+	if a := resolved.TypeMap.AliasedTypeOf(exp); a != nil {
+		k.typeofAliased[exp] = a
+	}
+	k.typeofWarnings = append(k.typeofWarnings, resolved.Warnings...)
 	return t, nil
+}
+
+// typeofEcho prefixes the echo of a type or datatype declaration
+// with the warnings that deducing its "typeof" expressions produced.
+func (k *Kernel) typeofEcho(echo string) string {
+	if len(k.typeofWarnings) == 0 {
+		return echo
+	}
+	lines := make([]string, 0, len(k.typeofWarnings)+1)
+	for _, w := range k.typeofWarnings {
+		lines = append(lines, w.String())
+	}
+	k.typeofWarnings = nil
+	return strings.Join(append(lines, echo), "\n")
 }
 
 // clearEnv resets the session to its freshly initialized state:
@@ -1061,6 +1109,7 @@ func (k *Kernel) runStatement(n ast.Node) string {
 		// signatures yet.
 		return ast.UnparseSignatureDecl(sigDecl)
 	}
+	k.typeofWarnings = nil
 	resolved, err := compile.DeduceFiles(k.sys, k.bindings, k.overloads, decl,
 		k.files(), k.methods)
 	if err != nil {
@@ -1074,7 +1123,7 @@ func (k *Kernel) runStatement(n ast.Node) string {
 		// built-in binding (a user datatype's Empty must hide
 		// exn's); the shell then echoes the declaration.
 		k.bindDatatypeCons(datatypeDecl)
-		return k.echoDatatypeDecl(datatypeDecl)
+		return k.typeofEcho(k.echoDatatypeDecl(datatypeDecl))
 	}
 	if typeDecl, isType := resolved.Decl.(*ast.TypeDecl); isType {
 		// A type declaration lowers to nothing, but its conditions
@@ -1084,7 +1133,7 @@ func (k *Kernel) runStatement(n ast.Node) string {
 		if cerr != nil {
 			return k.formatCompileError(cerr)
 		}
-		return k.echoTypeDecl(typeDecl)
+		return k.typeofEcho(k.echoTypeDecl(typeDecl))
 	}
 	coreDecl, err := compile.Resolve(resolved, k.overloads, k.config.LineWidth)
 	if err != nil {
@@ -1360,6 +1409,11 @@ func (k *Kernel) formatCompileError(err error) string {
 		// went only to the gap count, and a compiler error with no
 		// span was indistinguishable from a statement that ran and
 		// printed nothing.
+		var perr *parse.Error
+		if errors.As(err, &perr) && perr.Reported {
+			pos := "stdIn:" + perr.Span.String()
+			return pos + " Error: " + perr.Msg + "\n  raised at: " + pos
+		}
 		k.recordGap(err.Error())
 		if k.config.ShowUnsupported {
 			return err.Error()
@@ -1412,6 +1466,7 @@ func (k *Kernel) executeTypeOnly(src string) string {
 		// signatures yet.
 		return ast.UnparseSignatureDecl(sigDecl)
 	}
+	k.typeofWarnings = nil
 	resolved, err := compile.DeduceFiles(k.sys, k.bindings, k.overloads, decl,
 		k.files(), k.methods)
 	if err != nil {

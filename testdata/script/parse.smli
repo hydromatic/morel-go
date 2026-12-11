@@ -167,10 +167,14 @@ let val x = 5 in ~x div 2 end;
 > val it = ~3 : int
 Sys.parseTree "~~x";
 > val it = "(negate (negate (id x)))" : string
+Sys.parseTree "~f x";
+> val it = "(negate (apply (id f) (id x)))" : string
 Sys.parseTree "~a + b";
 > val it = "(plus (negate (id a)) (id b))" : string
 Sys.parseTree "1 + ~a";
 > val it = "(plus (int_literal 1) (negate (id a)))" : string
+Sys.parseTree "~f x";
+> val it = "(negate (apply (id f) (id x)))" : string
 
 (*) Conditionals
 Sys.parseTree "if a then b else c";

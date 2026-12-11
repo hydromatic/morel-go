@@ -141,6 +141,8 @@ Bag.hd (bag [1,2,3]);
 Bag.hd (bag []);
 > uncaught exception Empty
 >   raised at: stdIn:1.1-1.16
+Sys.plan ();
+> val it = "apply(fnValue Bag.hd, argCode constant([]))" : string
 
 (*) val tl : 'a bag -> 'a bag
 Bag.tl;
@@ -150,6 +152,8 @@ Bag.tl (bag [1,2,3]);
 Bag.tl (bag []);
 > uncaught exception Empty
 >   raised at: stdIn:1.1-1.16
+Sys.plan ();
+> val it = "apply(fnValue Bag.tl, argCode constant([]))" : string
 
 (*) val getItem : 'a bag -> ('a * 'a bag) option
 Bag.getItem;
@@ -347,5 +351,9 @@ Bag.tabulate (0, let fun fact n = if n = 0 then 1 else n * fact (n - 1) in fact 
 Bag.tabulate (~1, let fun fact n = if n = 0 then 1 else n * fact (n - 1) in fact end);
 > uncaught exception Size [size]
 >   raised at: stdIn:1.1-1.86
+Sys.plan ();
+> val it =
+>   "apply2(fnValue Bag.tabulate, constant(-1), letRec(stack(offset 1, name fact)))"
+>   : string
 
 (*) End bag.smli

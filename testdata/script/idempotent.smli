@@ -151,6 +151,8 @@ val s = "one\ntwo";
 > val it = "a\tb\nc" : string
 "a\r\nb";
 > val it = "a\r\nb" : string
+"a\^Lb\nc";
+> val it = "a\^Lb\nc" : string
 "caf\233\nb";
 > val it = "caf\233\nb" : string
 

@@ -94,6 +94,10 @@ let val x = 5 in (~x) div 2 end;
 let val x = 5 in ~(x div 2) end;
 > val it = ~2 : int
 
+(*) Negation is looser than application: "~f x" negates the result.
+let fun f y = y + 1 in ~f 2 end;
+> val it = ~3 : int
+
 (*) And it composes with itself.
 let val x = 3 in ~~x end;
 > val it = 3 : int

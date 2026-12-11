@@ -127,7 +127,7 @@ func deduceOnce(sys *types.System, bindings []Binding,
 		fieldNames:   fieldNames,
 		methods:      methods,
 		methodCalls:  map[*ast.Apply]ast.Expr{},
-		userMethods:  map[string]bool{},
+		userMethods:  map[string]int{},
 		headSubstAt:  -1,
 		aliases:      map[string]aliasInfo{},
 		recordFields: map[*ast.Record][]labelTerm{},
@@ -607,11 +607,12 @@ type typeResolver struct {
 	methodCalls map[*ast.Apply]ast.Expr
 	// userMethods names the functions this declaration defines whose
 	// first parameter is "self", which may be called as methods. The
-	// value is whether "self" is the first element of a tuple
-	// parameter, in which case the receiver splices in. It is per
+	// value is the arity of the tuple parameter whose first element
+	// is "self", in which case the receiver splices in, or 0 if the
+	// parameter is "self" alone. It is per
 	// declaration, as morel-java's is, so a function defined by an
 	// earlier statement is not a method in a later one.
-	userMethods map[string]bool
+	userMethods map[string]int
 	// headSubst is the solve that typed the last method receiver
 	// the constraints did not obviously type, and headSubstAt the
 	// number of constraints it was made from — -1 for no solve yet,
@@ -1746,6 +1747,20 @@ func (r *typeResolver) deduceTypeDecl(env typeEnv,
 	defer func() { r.declaringAliases = nil }()
 	resolved := make([]ast.Type, len(decl.Binds))
 	for i, b := range decl.Binds {
+		// As in a datatype, a type variable in the body must be one
+		// of the alias's parameters: "type my_list = 'a list" is an
+		// error.
+		bound := make(map[string]int, len(b.TyVars))
+		for j, tv := range b.TyVars {
+			bound[tv] = j
+		}
+		if tv := unboundTyVar(b.Type, bound); tv != nil {
+			return nil, &Error{
+				Span: tv.Span(),
+				Msg: "unbound type variable in type declaration: " +
+					tv.Name,
+			}
+		}
 		body, err := r.resolveTypeBody(b.Type)
 		if err != nil {
 			return nil, err

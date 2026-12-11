@@ -136,9 +136,18 @@ RECORD [("name", STRING "Alice"), ("age", INT 30), ("b", BOOL true), ("i", INT 4
 CONSTANT "LESS";
 > val it = LESS : order variant
 
+(*) TODO: better error message
+CONSTANT "missing";
+> unknown constructor: missing
+
 (*) CONSTRUCT constructor - unary constructor
 CONSTRUCT ("SOME", INT 42);
 > val it = SOME 42 : int option variant
+
+(*) CONSTRUCT constructor - constructor with tuple
+(* The "$list" isn't pretty. It's because CONS belongs to an internal datatype. *)
+CONSTRUCT ("CONS", RECORD [("1", INT 1), ("2", CONSTANT "NIL")]);
+> unknown constructor: NIL
 
 (*) List of homogeneous records
 LIST [
@@ -210,6 +219,17 @@ fun variantDepth v =
   | CONSTRUCT (_, v) => 1 + variantDepth v;
 > val variantDepth = fn : variant -> int
 
+variantDepth UNIT;
+> val it = 0 : int
+variantDepth (INT 42);
+> val it = 0 : int
+variantDepth (LIST [INT 1, INT 2]);
+> val it = 1 : int
+variantDepth (LIST [LIST [INT 1]]);
+> val it = 2 : int
+variantDepth (RECORD [("x", LIST [INT 1, INT 2])]);
+> val it = 2 : int
+
 (*) Round-trip tests: parse (print v) = v
 fun testRoundTrip v =
   let
@@ -266,6 +286,10 @@ testRoundTrip (VECTOR [STRING "a", STRING "b"]);
 testRoundTrip VARIANT_NONE;
 > val it = true : bool
 testRoundTrip (VARIANT_SOME (INT 42));
+> val it = true : bool
+
+(*) Test record round-trip
+testRoundTrip (RECORD []);
 > val it = true : bool
 testRoundTrip (RECORD [("x", INT 1), ("y", INT 2)]);
 > val it = true : bool

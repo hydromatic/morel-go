@@ -434,6 +434,10 @@ maxBy String.size ([] : string list);
 maxBy String.size (bag [] : string bag);
 > uncaught exception Empty
 >   raised at: stdIn:1.1-1.40
+Sys.plan ();
+> val it =
+>   "apply2(fnValue Relational.maxBy, constant(String.size), constant([]))"
+>   : string
 
 Relational.min (bag [1, 2, 3]);
 > val it = 1 : int
@@ -494,6 +498,10 @@ minBy String.size ([] : string list);
 minBy String.size (bag [] : string bag);
 > uncaught exception Empty
 >   raised at: stdIn:1.1-1.40
+Sys.plan ();
+> val it =
+>   "apply2(fnValue Relational.minBy, constant(String.size), constant([]))"
+>   : string
 
 Relational.only [2];
 > val it = 2 : int

@@ -119,12 +119,19 @@ Option.app General.ignore (SOME 1);
 > val it = () : unit
 Option.app General.ignore NONE;
 > val it = () : unit
+Sys.plan ();
+> val it =
+>   "apply2(fnValue Option.app, constant(General.ignore), constant([NONE]))"
+>   : string
 
 (*) val map : ('a -> 'b) -> 'a option -> 'b option
 Option.map String.size (SOME "xyz");
 > val it = SOME 3 : int option
 Option.map String.size NONE;
 > val it = NONE : int option
+Sys.plan ();
+> val it = "apply2(fnValue Option.map, constant(String.size), constant([NONE]))"
+>   : string
 
 (*) val mapPartial : ('a -> 'b option) -> 'a option -> 'b option
 Option.mapPartial (fn s => if s = "" then NONE else (SOME (String.size s))) (SOME "xyz");
@@ -156,6 +163,10 @@ Option.compose (String.size,
                  else SOME (String.substring (s, 0, String.size s))))
                "";
 > val it = NONE : int option
+Sys.plan ();
+> val it =
+>   "apply(fnCode apply2(fnValue Option.compose, constant(String.size), match(s, tailApply(fnCode match(true, constant([NONE]), _, tailApply(fnValue tyCon, argCode apply3(fnValue String.substring, stack(offset 1, name s), constant(0), apply(fnValue String.size, argCode stack(offset 1, name s))))), argCode apply2(fnValue =, stack(offset 1, name s), constant())))), argCode constant())"
+>   : string
 
 (*) val composePartial : ('a -> 'b option) * ('c -> 'a option) -> 'c -> 'b option
 Option.composePartial (fn i => if i = 0 then NONE else (SOME i),

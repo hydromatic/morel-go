@@ -381,35 +381,40 @@ func (r *resolver) toParallelDecl(env *coreEnv, d *ast.ValDecl) (
 func (r *resolver) toRecDecl(env *coreEnv, d *ast.ValDecl) (
 	core.Decl, *coreEnv, error,
 ) {
-	idPats := make([]*core.IDPat, len(d.Binds))
+	var matches []recMatch
+	for _, bind := range d.Binds {
+		matches = flattenRec(matches, len(d.Binds) > 1, bind.Pat,
+			bind.Exp, bind.Span())
+	}
+	idPats := make([]*core.IDPat, len(matches))
 	env2 := env
-	for i, bind := range d.Binds {
-		idPat, err := r.toIDPat(bind.Pat)
+	for i, m := range matches {
+		idPat, err := r.toIDPat(m.pat)
 		if err != nil {
 			return nil, nil, err
 		}
 		// An alias that survived inference of the bound expression
 		// is what the binding displays, as it is for a binding
 		// that is not recursive.
-		if _, annotated := bind.Pat.(*ast.AnnotatedPat); !annotated &&
+		if _, annotated := m.pat.(*ast.AnnotatedPat); !annotated &&
 			idPat.SurfaceT == nil {
-			if a := r.typeMap.AliasedTypeOf(bind.Exp); a != nil {
+			if a := r.typeMap.AliasedTypeOf(m.exp); a != nil {
 				idPat.SurfaceT = a
 			}
 		}
 		idPats[i] = idPat
 		env2 = env2.bind(idPat)
 	}
-	binds := make([]*core.NonRecValDecl, len(d.Binds))
-	for i, bind := range d.Binds {
-		exp, err := r.toExp(env2, bind.Exp)
+	binds := make([]*core.NonRecValDecl, len(matches))
+	for i, m := range matches {
+		exp, err := r.toExp(env2, m.exp)
 		if err != nil {
 			return nil, nil, err
 		}
 		binds[i] = &core.NonRecValDecl{
 			Pat:  idPats[i],
 			Exp:  exp,
-			Span: bind.Span(),
+			Span: m.span,
 		}
 	}
 	// A "rec" declaration whose expression never uses the bound
@@ -419,6 +424,36 @@ func (r *resolver) toRecDecl(env *coreEnv, d *ast.ValDecl) (
 		return binds[0], env2, nil
 	}
 	return &core.RecValDecl{Binds: binds}, env2, nil
+}
+
+// recMatch is one pattern of a recursive declaration and the
+// expression it binds.
+type recMatch struct {
+	pat  ast.Pat
+	exp  ast.Expr
+	span token.Span
+}
+
+// flattenRec appends a binding of a recursive declaration to
+// matches. If the declaration has several bindings, as in "val rec
+// (x, y) = (1, 2) and f = ...", a tuple pattern bound to a tuple
+// expression becomes one binding per element, so that each binds a
+// single name; morel-java's Resolver.flatten does the same.
+func flattenRec(matches []recMatch, flatten bool, pat ast.Pat,
+	exp ast.Expr, span token.Span,
+) []recMatch {
+	tp, isTuplePat := pat.(*ast.TuplePat)
+	te, isTuple := exp.(*ast.Tuple)
+	if !flatten || !isTuplePat || !isTuple ||
+		len(tp.Args) != len(te.Args) {
+		return append(matches, recMatch{pat, exp, span})
+	}
+	for i, p := range tp.Args {
+		e := te.Args[i]
+		matches = flattenRec(matches, true, p, e,
+			token.Span{Start: p.Span().Start, End: e.Span().End})
+	}
+	return matches
 }
 
 // toIDPat converts a pattern that binds (at most) one name; a

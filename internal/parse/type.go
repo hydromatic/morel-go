@@ -225,9 +225,15 @@ func (p *Parser) parenType() (ast.Type, error) {
 		ast.SetSpan(args[0], token.Span{Start: start, End: end})
 		return args[0], nil
 	}
-	err = p.expect(token.Ident)
-	if err != nil {
-		return nil, err
+	if p.tok.Kind != token.Ident {
+		return nil, &Error{
+			Name: p.name,
+			Span: token.Span{Start: start, End: end},
+			Msg: "type-application argument list `(t1, ..., tn)` " +
+				"must be followed by a type constructor name; " +
+				"use `t1 * ... * tn` for a tuple type",
+			Reported: true,
+		}
 	}
 	name := p.tok
 	err = p.next()

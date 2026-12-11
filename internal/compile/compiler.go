@@ -215,7 +215,19 @@ func (c *compiler) compileExp(exp core.Exp) (eval.Code, error) {
 	// An expression that constructs a value from constants, such as
 	// "[SOME 1, SOME 3]", is evaluated now, rather than each time the
 	// code runs.
-	return foldCode(exp, code), nil
+	code = foldCode(exp, code)
+	// A built-in function passed as a value, as in "List.map
+	// String.size", shows in the plan by its name, as it does in
+	// morel-java: "constant(String.size)".
+	if eval.IsBuiltinFn(code) {
+		if name := builtinName(exp); name != "" {
+			if v, ok := eval.ConstantValue(code); ok {
+				return eval.NamedConstant(v,
+					planFnName(name, exp.Type())), nil
+			}
+		}
+	}
+	return code, nil
 }
 
 func (c *compiler) compileExp1(exp core.Exp) (eval.Code, error) {
@@ -736,6 +748,8 @@ var planAliases = map[string]string{
 	"isSome":    "Option.isSome",
 	lengthName:  "List.length",
 	"map":       "List.map",
+	"maxBy":     "Relational.maxBy",
+	"minBy":     "Relational.minBy",
 	"null":      "List.null",
 	"ord":       "Char.ord",
 	"plan":      "Sys.plan",
@@ -1575,6 +1589,20 @@ func (c *compiler) compilePat(pat core.Pat) (eval.Pat, error) {
 	return c.patCode(pat)
 }
 
+// variantConPat is the pattern of a constructor of the variant
+// datatype, with arg, the pattern of its argument, nil if it has
+// none.
+func (c *compiler) variantConPat(name string, arg eval.Pat) eval.Pat {
+	sys := c.sys
+	return eval.VariantConPat{
+		Name: name,
+		Arg:  arg,
+		Constructor: func(v eval.Variant) (string, eval.Val) {
+			return variantConstructor(sys, v)
+		},
+	}
+}
+
 func (c *compiler) patCode(pat core.Pat) (eval.Pat, error) {
 	// lint: sort until '^\t}' where '^\tcase '
 	switch p := pat.(type) {
@@ -1585,6 +1613,9 @@ func (c *compiler) patCode(pat core.Pat) (eval.Pat, error) {
 		}
 		return eval.AsPat{Slot: c.slots[p.Pat], Body: body}, nil
 	case *core.Con0Pat:
+		if p.Datatype == variantTypeName {
+			return c.variantConPat(p.Name, nil), nil
+		}
 		con0Pat := eval.Con0Pat{
 			Datatype: p.Datatype,
 			Ordinal:  p.Ordinal,
@@ -1594,6 +1625,9 @@ func (c *compiler) patCode(pat core.Pat) (eval.Pat, error) {
 		arg, err := c.patCode(p.Arg)
 		if err != nil {
 			return nil, err
+		}
+		if p.Datatype == variantTypeName {
+			return c.variantConPat(p.Name, arg), nil
 		}
 		conPat := eval.ConAppPat{
 			Arg:      arg,

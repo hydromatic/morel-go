@@ -404,9 +404,9 @@ func TestParseNegate(t *testing.T) {
 	checkExpr(t, "~~x", "(negate (negate (id x)))")
 	checkExpr(t, "~a + b", "(plus (negate (id a)) (id b))")
 	checkExpr(t, "1 + ~a", "(plus (int_literal 1) (negate (id a)))")
-	// "~" is not prefix syntax: in Standard ML it is an ordinary
-	// function and "~e" applies it, so "~f x" is "(~ f) x".
-	checkExpr(t, "~f x", "(apply (negate (id f)) (id x))")
+	// Negation is looser than application, as in morel-java, so
+	// "~f x" negates the result of "f x".
+	checkExpr(t, "~f x", "(negate (apply (id f) (id x)))")
 	checkExpr(t, "~(1 + 2)",
 		"(negate (plus (int_literal 1) (int_literal 2)))")
 	checkExpr(t, "~ 1", "(negate (int_literal 1))")

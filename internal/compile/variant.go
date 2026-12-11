@@ -43,6 +43,24 @@ const (
 	typeOption      = "option"
 )
 
+// The constructors of the variant datatype.
+const (
+	conBag         = "BAG"
+	conBool        = "BOOL"
+	conChar        = "CHAR"
+	conConstant    = "CONSTANT"
+	conConstruct   = "CONSTRUCT"
+	conInt         = "INT"
+	conList        = "LIST"
+	conReal        = "REAL"
+	conRecord      = "RECORD"
+	conString      = "STRING"
+	conUnit        = "UNIT"
+	conVariantNone = "VARIANT_NONE"
+	conVariantSome = "VARIANT_SOME"
+	conVector      = "VECTOR"
+)
+
 // Checked type assertions for runtime values of a known shape.
 func toType(a any) types.Type { t, _ := a.(types.Type); return t }
 
@@ -79,43 +97,43 @@ func variantFromConstructor(
 	variantType := sys.Named(variantTypeName)
 	// lint: sort until '^\t}' where '^\tcase '
 	switch name {
-	case "BAG":
+	case conBag:
 		return variantCollection(sys, typeBag, asVariants(arg)), nil
-	case "BOOL":
+	case conBool:
 		return eval.Variant{Type: sys.Bool, Value: arg}, nil
-	case "CHAR":
+	case conChar:
 		return eval.Variant{Type: sys.Char, Value: arg}, nil
-	case "CONSTANT":
+	case conConstant:
 		s, _ := arg.(string)
 		return variantConstant(sys, s)
-	case "CONSTRUCT":
+	case conConstruct:
 		pair := toVals(arg)
 		s, _ := pair[0].(string)
 		return variantConstruct(sys, s, toVariant(pair[1]))
-	case "INT":
+	case conInt:
 		return eval.Variant{Type: sys.Int, Value: arg}, nil
-	case "LIST":
+	case conList:
 		return variantList(sys, asVariants(arg)), nil
-	case "REAL":
+	case conReal:
 		return eval.Variant{Type: sys.Real, Value: arg}, nil
-	case "RECORD":
+	case conRecord:
 		return variantRecord(sys, toVals(arg)), nil
-	case "STRING":
+	case conString:
 		return eval.Variant{Type: sys.String, Value: arg}, nil
-	case "UNIT":
+	case conUnit:
 		return eval.Variant{Type: sys.Unit, Value: core.Unit{}}, nil
-	case "VARIANT_NONE":
+	case conVariantNone:
 		return eval.Variant{
 			Type:  sys.Named(typeOption, variantType),
 			Value: eval.NoneVal,
 		}, nil
-	case "VARIANT_SOME":
+	case conVariantSome:
 		v := toVariant(arg)
 		return eval.Variant{
 			Type:  sys.Named(typeOption, toType(v.Type)),
 			Value: eval.SomeVal(v.Value),
 		}, nil
-	case "VECTOR":
+	case conVector:
 		return variantCollection(sys, typeVector, asVariants(arg)), nil
 	default:
 		return nil, fmt.Errorf("unknown variant constructor: %s", name)
@@ -193,6 +211,10 @@ func rewrap(list []eval.Variant) []eval.Val {
 // (name, variant) pairs. Fields are sorted by name; if any field is
 // itself variant-typed, all fields become variant-typed.
 func variantRecord(sys *types.System, pairs []eval.Val) eval.Val {
+	if len(pairs) == 0 {
+		// "{}" is unit, so "RECORD []" is "UNIT", and equal to it.
+		return eval.Variant{Type: sys.Unit, Value: core.Unit{}}
+	}
 	variantType := sys.Named(variantTypeName)
 	type nv struct {
 		name string
@@ -369,7 +391,7 @@ func variantAppend(
 		b.WriteString(escapeStringContent(sv))
 		b.WriteString("\"")
 	case sys.Unit:
-		b.WriteString("UNIT")
+		b.WriteString(conUnit)
 	default:
 		variantAppendComposite(b, sys, t, value)
 	}
@@ -390,7 +412,7 @@ func variantAppendComposite(
 		case typeOption:
 			con := toCon(value)
 			if con.Ordinal == 0 {
-				b.WriteString("VARIANT_NONE")
+				b.WriteString(conVariantNone)
 			} else {
 				b.WriteString("VARIANT_SOME ")
 				variantAppend(b, sys, tt.Args[0], con.Arg)
@@ -715,34 +737,34 @@ func (p *variantParser) parseIdentifierValue() eval.Val {
 	word := p.input[start:p.pos]
 	// lint: sort until '^\t}' where '^\tcase '
 	switch word {
-	case "BAG":
+	case conBag:
 		p.expect("[")
 		return variantCollection(p.sys, typeBag, p.parseElements())
-	case "BOOL":
+	case conBool:
 		return p.parseBool()
-	case "CHAR":
+	case conChar:
 		return p.parseChar()
-	case "CONSTANT":
+	case conConstant:
 		return p.adopt(variantConstant(p.sys, p.parseQuoted()))
-	case "CONSTRUCT":
+	case conConstruct:
 		return p.parseConstruct()
-	case "INT", "REAL":
+	case conInt, conReal:
 		return p.parseNumber()
-	case "LIST":
+	case conList:
 		p.expect("[")
 		return variantList(p.sys, p.parseElements())
-	case "RECORD":
+	case conRecord:
 		return p.parseRecord()
-	case "STRING":
+	case conString:
 		return p.variant(p.sys.String, p.parseQuoted())
-	case "UNIT":
+	case conUnit:
 		return p.variant(p.sys.Unit, core.Unit{})
-	case "VARIANT_NONE":
-		return p.adopt(variantFromConstructor("VARIANT_NONE", nil, p.sys))
-	case "VARIANT_SOME":
+	case conVariantNone:
+		return p.adopt(variantFromConstructor(conVariantNone, nil, p.sys))
+	case conVariantSome:
 		return p.adopt(
-			variantFromConstructor("VARIANT_SOME", p.parseValue(), p.sys))
-	case "VECTOR":
+			variantFromConstructor(conVariantSome, p.parseValue(), p.sys))
+	case conVector:
 		p.expect("[")
 		return variantCollection(p.sys, typeVector, p.parseElements())
 	default:
@@ -784,4 +806,107 @@ func (p *variantParser) parseRecord() eval.Val {
 		}
 		p.expect(",")
 	}
+}
+
+// variantConstructor is the constructor of the variant datatype that
+// built v, and the argument a pattern of that constructor matches,
+// as morel-java's Variant.constructor and Variant.innerValue give
+// them. A variant is stored as its underlying value tagged with its
+// type, so the constructor is read from the type: "INT" for an int,
+// "LIST" for a list (whose elements are rewrapped as variants), and
+// so on. A list, bag or vector of variants already holds variants.
+func variantConstructor(sys *types.System, v eval.Variant) (string,
+	eval.Val,
+) {
+	t := toType(v.Type)
+	variantType := sys.Named(variantTypeName)
+	// lint: sort until '^\t}' where '^\tcase '
+	switch t {
+	case sys.Bool:
+		return conBool, v.Value
+	case sys.Char:
+		return conChar, v.Value
+	case sys.Int:
+		return conInt, v.Value
+	case sys.Real:
+		return conReal, v.Value
+	case sys.String:
+		return conString, v.Value
+	case sys.Unit:
+		return conUnit, nil
+	}
+	// lint: sort until '^\t}' where '^\tcase '
+	switch t := t.(type) {
+	case *types.List:
+		return conList, wrapAll(t.Elem, variantType, toVals(v.Value))
+	case *types.Named:
+		return variantNamedConstructor(sys, t, v.Value)
+	case *types.Record:
+		pairs := make([]eval.Val, len(t.Fields))
+		values := toVals(v.Value)
+		for i, f := range t.Fields {
+			pairs[i] = []eval.Val{
+				f.Label, wrap(f.Type, variantType, values[i]),
+			}
+		}
+		return conRecord, pairs
+	case *types.Tuple:
+		pairs := make([]eval.Val, len(t.Args))
+		values := toVals(v.Value)
+		for i, a := range t.Args {
+			pairs[i] = []eval.Val{
+				strconv.Itoa(i + 1), wrap(a, variantType, values[i]),
+			}
+		}
+		return conRecord, pairs
+	default:
+		return "", nil
+	}
+}
+
+// variantNamedConstructor is variantConstructor for a value of a
+// named type: a bag or vector, an option, or a datatype, whose
+// value is "CONSTANT name" if its constructor is nullary and
+// "CONSTRUCT (name, arg)" if not.
+func variantNamedConstructor(sys *types.System, t *types.Named,
+	value eval.Val,
+) (string, eval.Val) {
+	variantType := sys.Named(variantTypeName)
+	switch {
+	case (t.Name == typeBag || t.Name == typeVector) && len(t.Args) == 1:
+		return strings.ToUpper(t.Name),
+			wrapAll(t.Args[0], variantType, toVals(value))
+	case t.Name == typeOption && len(t.Args) == 1:
+		con := toCon(value)
+		if con.Name == "NONE" {
+			return conVariantNone, nil
+		}
+		return conVariantSome, wrap(t.Args[0], variantType, con.Arg)
+	}
+	con := toCon(value)
+	tc, ok := sys.LookupTyCon(con.Name)
+	if !ok || tc.Arg == nil {
+		return conConstant, con.Name
+	}
+	argType := sys.Substitute(tc.Arg, t.Args)
+	return conConstruct,
+		[]eval.Val{con.Name, wrap(argType, variantType, con.Arg)}
+}
+
+// wrap makes a variant of a value of type t, unless t is the variant
+// type, in which case the value already is one.
+func wrap(t, variantType types.Type, v eval.Val) eval.Val {
+	if t == variantType {
+		return v
+	}
+	return eval.Variant{Type: t, Value: v}
+}
+
+// wrapAll is wrap over the elements of a collection.
+func wrapAll(elem, variantType types.Type, vals []eval.Val) []eval.Val {
+	out := make([]eval.Val, len(vals))
+	for i, v := range vals {
+		out[i] = wrap(elem, variantType, v)
+	}
+	return out
 }

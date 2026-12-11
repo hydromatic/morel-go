@@ -399,6 +399,10 @@ val l = [1,2,3];
  * so without this a tuple could not be passed postfix at all. *)
 "abcdef".substring (1, 3);
 > val it = "bcd" : string
+(SOME (1, 2)).getOpt (3, 4);
+> val it = (1,2) : int * int
+(NONE : (int * int) option).getOpt (3, 4);
+> val it = (3,4) : int * int
 
 (*) A single argument reaches the second parameter as it always did.
 (SOME 1).getOpt 2;

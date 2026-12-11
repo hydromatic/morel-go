@@ -189,6 +189,8 @@ Word.scan HEX (reader "0wx1F!") 0;
 > val it = SOME (0wx1F,5) : (word * int) option
 Word.scan HEX (reader "0x1F!") 0;
 > val it = SOME (0wx1F,4) : (word * int) option
+Word.scan DEC (reader "0w42!") 0;
+> val it = SOME (0wx2A,4) : (word * int) option
 (*) A word is unsigned, so a sign is not part of it.
 Word.scan DEC (reader "~5") 0;
 > val it = NONE : (word * int) option

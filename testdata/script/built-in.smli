@@ -236,6 +236,10 @@ op ^;
 > val it = fn : string * string -> string
 String.`^`;
 > val it = fn : string * string -> string
+
+(* "val abs : int -> int" maps to "Int.abs"; overloaded for real *)
+abs;
+> val it = fn : int -> int
 Int.abs;
 > val it = fn : int -> int
 abs ~3;
@@ -251,6 +255,10 @@ app;
 > val it = fn : ('a -> unit) -> 'a list -> unit
 List.app;
 > val it = fn : ('a -> unit) -> 'a list -> unit
+
+(* "val before : 'a * unit -> 'a" maps to "General.before" *)
+before;
+> val it = fn : 'a * unit -> 'a
 General.before;
 > val it = fn : 'a * unit -> 'a
 
@@ -372,6 +380,8 @@ List.null;
 
 (* "val o : ('a->'b) * ('c->'a) -> 'c->'b" maps to "General.o" *)
 op o;
+> val it = fn : ('a -> 'b) * ('c -> 'a) -> 'c -> 'b
+`o`;
 > val it = fn : ('a -> 'b) * ('c -> 'a) -> 'c -> 'b
 General.`o`;
 > val it = fn : ('a -> 'b) * ('c -> 'a) -> 'c -> 'b
@@ -680,6 +690,10 @@ op ~;
 > val it = 0wxFFFFFFFFFFFFFFFF : word
 ~ (decimal "1.5");
 > val it = ~1.5 : decimal
+
+(* "abs" : a function (not an operator), numeric (int, real, decimal). *)
+abs;
+> val it = fn : int -> int
 abs ~5;
 > val it = 5 : int
 abs ~5.0;

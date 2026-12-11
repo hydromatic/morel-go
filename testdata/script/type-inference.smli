@@ -664,6 +664,11 @@ yield i div 10;
 > val it : {j:int, k:int} list
 :t from {c, a, ...} in [{a=1.0,b=true,c=3},{a=1.5,b=true,c=4}];
 > val it : {a:real, c:int} list
+:t
+from p in [{r=1.0, s="a"}]
+group p.r compute {x = p.r};
+> stdIn:2.24 Error: unbound variable or constructor: p
+>   raised at: stdIn:2.24
 :t from d in [{a=1,b=true}] yield d.a into sum;
 > val it : int
 

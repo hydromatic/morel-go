@@ -272,6 +272,16 @@ odd 99999;
 
 (* Mutual recursion ----------------------------------------------- *)
 
+(* Test a recursive "let" that includes a pattern. I'm not sure
+ * whether this is valid Standard ML; SML-NJ doesn't like it. *)
+let
+  val rec (x, y) = (1, 2)
+  and f = fn n => if n = 1 then 1 else n * f (n - 1)
+in
+  x + f 5 + y
+end;
+> val it = 123 : int
+
 (* The following test ensures that inlining of mutually recursive
  * functions does not prevent compilation from terminating.
  *

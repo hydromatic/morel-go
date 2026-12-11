@@ -406,7 +406,16 @@ func OverloadMethods(sys *types.System) ([]MethodInfo, []Binding) {
 	if err != nil {
 		panic(err)
 	}
+	csComplementT, err := sys.Parse(
+		"'a continuous_set -> 'a continuous_set")
+	if err != nil {
+		panic(err)
+	}
 	dsComplementT, err := sys.Parse("'a discrete_set -> 'a discrete_set")
+	if err != nil {
+		panic(err)
+	}
+	dsRangesT, err := sys.Parse("'a discrete_set -> 'a range list")
 	if err != nil {
 		panic(err)
 	}
@@ -423,11 +432,17 @@ func OverloadMethods(sys *types.System) ([]MethodInfo, []Binding) {
 			Type: dsComplementT, Structure: rangeStructure,
 			Name: "complement", Target: DsComplementName,
 		},
+		{
+			Type: dsRangesT, Structure: rangeStructure,
+			Name: "ranges", Target: DsRangesName,
+		},
 	}
 	bindings := []Binding{
+		{Name: CsComplementName, Type: csComplementT},
 		{Name: CsContainsName, Type: csT},
-		{Name: DsContainsName, Type: dsT},
 		{Name: DsComplementName, Type: dsComplementT},
+		{Name: DsContainsName, Type: dsT},
+		{Name: DsRangesName, Type: dsRangesT},
 	}
 	return methods, bindings
 }
@@ -437,16 +452,20 @@ const rangeStructure = "Range"
 
 // The hidden bindings behind the Range members that a signature
 // can only declare once -- "contains" over a continuous and a
-// discrete set, and "complement", whose declared form is the
-// continuous one. morel-java hides the same members the same way,
+// discrete set, and "complement" and "ranges", whose declared forms
+// are the continuous ones. ("$csComplement" is the continuous form
+// of "complement", bound under a hidden name as well because
+// morel-java binds it.) morel-java hides the same members the same way,
 // and by these names, which is why they are not qualified by the
 // structure they belong to: they are what "Sys.env ()" shows, and
 // the two implementations should show the same. The kernel
 // registers their implementations.
 const (
+	CsComplementName = "$csComplement"
 	CsContainsName   = "$csContains"
-	DsContainsName   = "$dsContains"
 	DsComplementName = "$dsComplement"
+	DsContainsName   = "$dsContains"
+	DsRangesName     = "$dsRanges"
 )
 
 // bagsToCollections replaces each bag in a type with a collection
