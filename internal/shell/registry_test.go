@@ -46,6 +46,10 @@ func TestRegistryAgainstSignatures(t *testing.T) {
 		for _, f := range record.Fields {
 			fields[f.Label] = true
 		}
+		// A constructor of a datatype in the signature is a member.
+		for _, c := range result.Constructors[b.Name] {
+			fields[c] = true
+		}
 		structures[b.Name] = fields
 	}
 	implemented := 0

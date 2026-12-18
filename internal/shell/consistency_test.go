@@ -104,6 +104,10 @@ func TestBuiltinsHaveSignatures(t *testing.T) {
 		for _, f := range record.Fields {
 			labels[f.Label] = true
 		}
+		// A constructor of a datatype in the signature is a member.
+		for _, c := range result.Constructors[b.Name] {
+			labels[c] = true
+		}
 		fields[b.Name] = labels
 	}
 	for key := range eval.Builtins {

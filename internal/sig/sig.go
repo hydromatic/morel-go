@@ -30,6 +30,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hydromatic/morel-go/internal/compile"
+	"github.com/hydromatic/morel-go/internal/eval"
 	"github.com/hydromatic/morel-go/internal/parse"
 	"github.com/hydromatic/morel-go/internal/types"
 )
@@ -42,6 +43,10 @@ type Result struct {
 	Bindings []compile.Binding
 	Methods  []compile.MethodInfo
 	Skipped  []string
+	// Constructors maps a structure to the constructors of the
+	// datatypes its signature declares, such as List's "nil". A
+	// constructor is a member of its structure, as a value spec is.
+	Constructors map[string][]string
 }
 
 // Load reads every signature file and registers its datatypes in
@@ -67,7 +72,7 @@ func Load(sys *types.System, fsys fs.FS) (*Result, error) {
 		}
 		files = append(files, f)
 	}
-	result := &Result{}
+	result := &Result{Constructors: map[string][]string{}}
 	// Register every file's types before converting any value's
 	// type, because values refer to types across files (e.g.
 	// "Real.fromInt" mentions "real" and "int").
@@ -312,6 +317,35 @@ func (f *file) bindVals(sys *types.System, result *Result) {
 			}
 			result.Bindings = append(result.Bindings,
 				compile.Binding{Name: v.name, Type: declared})
+		}
+	}
+	for _, t := range f.typs {
+		if t.name == "exn" {
+			// An exception is a constructor of "exn", but not a
+			// member of the structure that declares it.
+			continue
+		}
+		for _, c := range t.cons {
+			result.Constructors[f.structure] = append(
+				result.Constructors[f.structure], c.name)
+			// A constructor is a field of the structure's record,
+			// as "List.nil" is, only if the structure implements
+			// it; morel-java's "Option.SOME" is not a field.
+			if _, ok := eval.Builtins[f.structure+"."+c.name]; !ok {
+				continue
+			}
+			tc, ok := sys.LookupTyCon(c.name)
+			if !ok {
+				continue
+			}
+			t := tc.Result
+			if tc.Arg != nil {
+				t = sys.Fn(tc.Arg, tc.Result)
+			}
+			members = append(members, member{
+				field:    types.Field{Label: c.name, Type: t},
+				ordinals: ordinalsOf(t),
+			})
 		}
 	}
 	if len(members) == 0 {
