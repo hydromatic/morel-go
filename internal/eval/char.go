@@ -20,6 +20,8 @@ package eval
 import (
 	"strconv"
 	"strings"
+
+	"github.com/hydromatic/morel-go/internal/parse"
 )
 
 // The Char structure. Characters are 8-bit, 0 to 255; the
@@ -143,41 +145,9 @@ func charToUpperFn(arg Val) (Val, error) {
 }
 
 // CharToString converts a character to how it appears in a
-// character literal: the named
-// escapes \a \b \t \n \v \f \r, escaped double-quote and
-// backslash, control escapes ("\^@" for character 0), decimal
-// escapes ("\255") above 126, and the character itself
-// otherwise.
+// character literal; see parse.CharToString.
 func CharToString(c rune) string {
-	// lint: sort until '^	}' where '^	case '
-	switch c {
-	case '"':
-		return `\"`
-	case '\\':
-		return `\\`
-	case '\a':
-		return `\a`
-	case '\b':
-		return `\b`
-	case '\f':
-		return `\f`
-	case '\n':
-		return `\n`
-	case '\r':
-		return `\r`
-	case '\t':
-		return `\t`
-	case '\v':
-		return `\v`
-	}
-	switch {
-	case c < ' ':
-		return `\^` + string(c+ctrlOffset)
-	case c > '~':
-		return `\` + strconv.Itoa(int(c))
-	default:
-		return string(c)
-	}
+	return parse.CharToString(c)
 }
 
 // charToStringFn is "Char.toString c".

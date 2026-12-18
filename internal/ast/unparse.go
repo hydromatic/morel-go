@@ -367,31 +367,6 @@ func unparseDatatypeTyVars(b *strings.Builder, tyVars []string) {
 	}
 }
 
-// unparseDatatype renders a datatype declaration for the parse-tree
-// dump, keeping the source's type-variable names and the general
-// ", " separator.
-func unparseDatatype(d *DatatypeDecl) string {
-	var b strings.Builder
-	b.WriteString("datatype ")
-	for i, bind := range d.Binds {
-		if i > 0 {
-			b.WriteString(" and ")
-		}
-		unparseTyVars(&b, bind.TyVars)
-		b.WriteString(bind.Name + " = ")
-		for j, c := range bind.Cons {
-			if j > 0 {
-				b.WriteString(" | ")
-			}
-			b.WriteString(c.Name)
-			if c.Of != nil {
-				b.WriteString(" of " + UnparseType(c.Of))
-			}
-		}
-	}
-	return b.String()
-}
-
 // canonicalTyVars maps type variables to 'a, 'b, ... in order.
 func canonicalTyVars(tyVars []string) map[string]string {
 	m := make(map[string]string, len(tyVars))
@@ -521,32 +496,6 @@ func renameTyVars(t Type, m map[string]string) Type {
 		return n
 	default:
 		return t
-	}
-}
-
-// unparseTypeDecl renders a type-alias declaration, including its
-// keyword.
-func unparseTypeDecl(d *TypeDecl) string {
-	var b strings.Builder
-	b.WriteString("type ")
-	for i, bind := range d.Binds {
-		if i > 0 {
-			b.WriteString(" and ")
-		}
-		unparseTyVars(&b, bind.TyVars)
-		b.WriteString(bind.Name + " = " + UnparseType(bind.Type))
-		unparseChecks(&b, bind.Checks)
-	}
-	return b.String()
-}
-
-func unparseTyVars(b *strings.Builder, tyVars []string) {
-	switch len(tyVars) {
-	case 0:
-	case 1:
-		b.WriteString(tyVars[0] + " ")
-	default:
-		b.WriteString("(" + strings.Join(tyVars, ", ") + ") ")
 	}
 }
 

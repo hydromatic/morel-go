@@ -29,7 +29,7 @@ func TestParseTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "(apply (id f) (int_literal 1))"
+	want := "(apply (id f) (intLiteral 1))"
 	if v != want {
 		t.Errorf("got %q, want %q", v, want)
 	}

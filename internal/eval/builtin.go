@@ -23,7 +23,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/hydromatic/morel-go/internal/ast"
 	"github.com/hydromatic/morel-go/internal/core"
 	"github.com/hydromatic/morel-go/internal/parse"
 )
@@ -883,5 +882,5 @@ func parseTree(arg Val) (Val, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ast.Dump(n), nil
+	return parse.Dump(n), nil
 }

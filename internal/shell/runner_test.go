@@ -119,13 +119,13 @@ func TestKernelExecute(t *testing.T) {
 func TestKernelParseTree(t *testing.T) {
 	k := shell.NewKernel("stdIn")
 	got := k.Execute(`Sys.parseTree "f 1";`)
-	want := `val it = "(apply (id f) (int_literal 1))" : string`
+	want := `val it = "(apply (id f) (intLiteral 1))" : string`
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	// A result containing quotes is escaped.
 	got = k.Execute(`Sys.parseTree "\"x\"";`)
-	want = `val it = "(string_literal \"x\")" : string`
+	want = `val it = "(stringLiteral \"x\")" : string`
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -160,7 +160,7 @@ func TestScriptParseTree(t *testing.T) {
 	k := shell.NewKernel("t.smli")
 	src := "Sys.parseTree \"f 1\";\n> stale\n"
 	want := "Sys.parseTree \"f 1\";\n" +
-		"> val it = \"(apply (id f) (int_literal 1))\" : string\n"
+		"> val it = \"(apply (id f) (intLiteral 1))\" : string\n"
 	got, err := shell.RunScript(k, "t.smli", src)
 	if err != nil {
 		t.Fatal(err)

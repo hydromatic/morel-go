@@ -19,6 +19,7 @@ package parse
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -301,3 +302,45 @@ func rawTag(i int) string {
 	slices.Reverse(b)
 	return string(b)
 }
+
+// CharToString converts a character to how it appears in a
+// character literal: the named
+// escapes \a \b \t \n \v \f \r, escaped double-quote and
+// backslash, control escapes ("\^@" for character 0), decimal
+// escapes ("\255") above 126, and the character itself
+// otherwise.
+func CharToString(c rune) string {
+	// lint: sort until '^	}' where '^	case '
+	switch c {
+	case '"':
+		return `\"`
+	case '\\':
+		return `\\`
+	case '\a':
+		return `\a`
+	case '\b':
+		return `\b`
+	case '\f':
+		return `\f`
+	case '\n':
+		return `\n`
+	case '\r':
+		return `\r`
+	case '\t':
+		return `\t`
+	case '\v':
+		return `\v`
+	}
+	switch {
+	case c < ' ':
+		return `\^` + string(c+ctrlOffset)
+	case c > '~':
+		return `\` + strconv.Itoa(int(c))
+	default:
+		return string(c)
+	}
+}
+
+// ctrlOffset is the offset of a control character's letter in a
+// "\^" escape: "\^@" is character 0.
+const ctrlOffset = 64
