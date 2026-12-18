@@ -152,17 +152,70 @@ func asVariants(arg eval.Val) []eval.Variant {
 
 // commonElementType returns the shared underlying type of a list of
 // variants, or nil if the list is empty or the types differ.
+//
+// An empty collection whose element type is unknown, such as
+// "LIST []" (whose type is "variant list"), fits any collection of
+// its kind; so "[LIST [STRING "a"], LIST []]" is a "string list
+// list".
 func commonElementType(list []eval.Variant) types.Type {
-	if len(list) == 0 {
-		return nil
-	}
-	first := toType(list[0].Type)
-	for _, v := range list[1:] {
-		if toType(v.Type) != first {
+	var common types.Type
+	for _, v := range list {
+		if isEmptyUnrefined(v) {
+			continue
+		}
+		if common == nil {
+			common = toType(v.Type)
+		} else if toType(v.Type) != common {
 			return nil
 		}
 	}
-	return first
+	if common == nil {
+		if len(list) == 0 {
+			return nil
+		}
+		return toType(list[0].Type)
+	}
+	for _, v := range list {
+		if isEmptyUnrefined(v) &&
+			!sameCollectionKind(toType(v.Type), common) {
+			return nil
+		}
+	}
+	return common
+}
+
+// isEmptyUnrefined reports whether a variant is an empty list, bag
+// or vector whose element type is "variant", that is, unknown.
+func isEmptyUnrefined(v eval.Variant) bool {
+	if vals, ok := v.Value.([]eval.Val); !ok || len(vals) != 0 {
+		return false
+	}
+	var elem types.Type
+	switch t := toType(v.Type).(type) {
+	case *types.List:
+		elem = t.Elem
+	case *types.Named:
+		if len(t.Args) != 1 || (t.Name != typeBag && t.Name != typeVector) {
+			return false
+		}
+		elem = t.Args[0]
+	default:
+		return false
+	}
+	named, ok := elem.(*types.Named)
+	return ok && named.Name == variantTypeName
+}
+
+// sameCollectionKind reports whether two types are collections of the
+// same kind.
+func sameCollectionKind(t0, t1 types.Type) bool {
+	if _, ok := t0.(*types.List); ok {
+		_, ok1 := t1.(*types.List)
+		return ok1
+	}
+	n0, ok0 := t0.(*types.Named)
+	n1, ok1 := t1.(*types.Named)
+	return ok0 && ok1 && n0.Name == n1.Name
 }
 
 // variantList builds a "T list" variant, unwrapping the elements
@@ -347,12 +400,19 @@ func substituteVars(
 	if !ok {
 		return t
 	}
+	// A variable that the argument does not determine is free; the
+	// free variables are numbered from 'a, as in morel-java, so
+	// "INL 1" is "(int,'a) either", not "(int,'b) either".
 	args := make([]types.Type, len(named.Args))
+	free := 0
 	for i, a := range named.Args {
 		args[i] = a
 		if v, ok := a.(*types.Var); ok {
 			if s, ok := subst[v.Ordinal]; ok {
 				args[i] = s
+			} else {
+				args[i] = sys.Var(free)
+				free++
 			}
 		}
 	}
