@@ -254,7 +254,7 @@ func variantRecord(sys *types.System, pairs []eval.Val) eval.Val {
 func variantConstant(sys *types.System, name string) (eval.Val, error) {
 	tc, ok := sys.LookupTyCon(name)
 	if !ok {
-		return nil, fmt.Errorf("unknown constructor: %s", name)
+		return nil, unknownConstructor(name)
 	}
 	con := eval.Con{
 		Datatype: namedName(tc.Result),
@@ -272,7 +272,7 @@ func variantConstruct(
 ) (eval.Val, error) {
 	tc, ok := sys.LookupTyCon(name)
 	if !ok {
-		return nil, fmt.Errorf("unknown constructor: %s", name)
+		return nil, unknownConstructor(name)
 	}
 	subst := map[int]types.Type{}
 	unifyVar(tc.Arg, toType(arg.Type), subst)
@@ -286,6 +286,18 @@ func variantConstruct(
 		Type:  substituteVars(sys, tc.Result, subst),
 		Value: con,
 	}, nil
+}
+
+// unknownConstructor is the error that CONSTANT and CONSTRUCT raise
+// for a name that is not a constructor: "Fail", as in morel-java.
+func unknownConstructor(name string) error {
+	return &eval.MorelError{
+		Exn: eval.ExnFail,
+		ExnValue: eval.Con{
+			Name: eval.ExnFail,
+			Arg:  "unknown constructor: " + name,
+		},
+	}
 }
 
 // namedName is the datatype name of a Named type.
