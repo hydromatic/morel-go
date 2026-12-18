@@ -61,7 +61,9 @@ func (f *file) parseItem(item string) error {
 	tokens := strings.Fields(item)
 	// lint: sort until '^	}' where '^	case '
 	switch tokens[0] {
-	case "exception", "structure":
+	case "exception":
+		return f.parseExceptionSpec(item)
+	case "structure":
 		return nil
 	case "val":
 		return f.parseValSpec(item, method)
@@ -88,6 +90,55 @@ func (f *file) parseValSpec(item string, method bool) error {
 		name:   unquote(name),
 		typ:    strings.TrimSpace(typ),
 		method: method,
+	})
+	return nil
+}
+
+// topLevelExceptions are the exceptions that are constructors of
+// "exn", and so bind unqualified, as in morel-java's EXN datatype.
+// Other exceptions (Date, Option and Time, whose names are those of
+// structures; Error and EvalOnly, which are not in the standard
+// basis; Spark) are values of their structure only.
+var topLevelExceptions = map[string]bool{
+	"Bind":           true,
+	"Chr":            true,
+	"Constraint":     true,
+	"Div":            true,
+	"Domain":         true,
+	"Empty":          true,
+	"Fail":           true,
+	"Match":          true,
+	"Overflow":       true,
+	"Size":           true,
+	"Span":           true,
+	"Subscript":      true,
+	"UnequalLengths": true,
+	"Unordered":      true,
+}
+
+// parseExceptionSpec reads "exception Name [of type]". An
+// exception in topLevelExceptions is a constructor of the datatype
+// "exn"; the others are ignored.
+func (f *file) parseExceptionSpec(item string) error {
+	rest := strings.TrimPrefix(item, "exception")
+	name, of, ok := cutToken(rest)
+	if !ok {
+		return fmt.Errorf("incomplete exception %q", item)
+	}
+	if !topLevelExceptions[unquote(name)] {
+		return nil
+	}
+	of = strings.TrimSpace(of)
+	if of != "" {
+		var found bool
+		of, found = strings.CutPrefix(of, "of")
+		if !found {
+			return fmt.Errorf("expected 'of' in %q", item)
+		}
+	}
+	f.typs = append(f.typs, typeSpec{
+		name: "exn",
+		cons: []conSpec{{name: unquote(name), of: strings.TrimSpace(of)}},
 	})
 	return nil
 }

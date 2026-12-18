@@ -19,6 +19,7 @@ package sig_test
 
 import (
 	"testing"
+	"testing/fstest"
 
 	"github.com/hydromatic/morel-go/internal/sig"
 	"github.com/hydromatic/morel-go/internal/types"
@@ -63,6 +64,9 @@ func TestLoad(t *testing.T) {
 		// the signature declared it with.
 		{"o", "('b -> 'c) * ('a -> 'b) -> 'a -> 'c"},
 		{"ignore", "'a -> unit"},
+		// An exception is a constructor of "exn".
+		{"Empty", "exn"},
+		{"Fail", "string -> exn"},
 	} {
 		typ, ok := byName[tc.name]
 		if !ok {
@@ -174,4 +178,43 @@ func normVars(sys *types.System, t types.Type) types.Type {
 		args[old] = sys.Var(rank)
 	}
 	return sys.Substitute(t, args)
+}
+
+// TestLoadSelfAlias checks that the right side of a type
+// abbreviation refers to the type of that name already in scope,
+// so "type exn = exn" in a structure says only that it has the type.
+func TestLoadSelfAlias(t *testing.T) {
+	fsys := fstest.MapFS{
+		"general.sig": {Data: []byte(`signature GENERAL =
+sig
+  type exn
+  exception Fail of string
+end
+`)},
+		"other.sig": {Data: []byte(`signature OTHER =
+sig
+  type exn = exn
+  val f : exn -> exn
+end
+`)},
+	}
+	sys := types.NewSystem()
+	result, err := sig.Load(sys, fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range result.Bindings {
+		if b.Name != "Other" {
+			continue
+		}
+		record, ok := b.Type.(*types.Record)
+		if !ok {
+			t.Fatalf("Other is not a record: %v", b.Type)
+		}
+		if got := record.Fields[0].Type.String(); got != "exn -> exn" {
+			t.Errorf("Other.f: got %s, want exn -> exn", got)
+		}
+		return
+	}
+	t.Error("no binding for Other")
 }

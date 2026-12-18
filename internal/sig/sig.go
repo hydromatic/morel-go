@@ -23,6 +23,7 @@ package sig
 import (
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -147,6 +148,20 @@ func structureName(fileName string) string {
 // redeclared.
 func (f *file) declareTypes(sys *types.System) error {
 	for _, t := range f.typs {
+		if t.body != "" && mentions(t.body, t.name) {
+			// A type abbreviation is not recursive: in
+			// "type exn = exn" the right side is the type of that
+			// name already in scope, so the specification says only
+			// that the type exists. (Registering the alias would
+			// make its expansion refer to itself.)
+			if sys.Lookup(t.name) == nil {
+				if _, ok := sys.DatatypeArity(t.name); !ok {
+					return fmt.Errorf("sig: %s: type %s refers to "+
+						"itself", f.name, t.name)
+				}
+			}
+			continue
+		}
 		if t.body != "" {
 			// A transparent alias stands for its body, which is
 			// expanded wherever the name is used.
@@ -210,6 +225,15 @@ func (f *file) declareCons(sys *types.System,
 		}
 	}
 	return nil
+}
+
+// mentions reports whether a type, as written, mentions a type
+// name.
+func mentions(typ, name string) bool {
+	return slices.Contains(strings.FieldsFunc(typ, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) &&
+			r != '_' && r != '\''
+	}), name)
 }
 
 // isIdentifier reports whether a name can be written as a term.
