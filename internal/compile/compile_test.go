@@ -287,7 +287,7 @@ func TestDeduceError(t *testing.T) {
 		{"2 + 3.0", "Cannot deduce type: conflict"},
 		{
 			"if 1 then 2 else 3",
-			"Cannot deduce type: conflict: int vs bool",
+			"Cannot deduce type: conflict: bool vs int",
 		},
 		{
 			"if true then 1 else 2.5",

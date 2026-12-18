@@ -21,6 +21,7 @@
 package unify
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -271,10 +272,30 @@ func typeVarName(ordinal int) string {
 
 // renderConflict renders the message for two terms that cannot be
 // unified, naming the variables of both with one set of names.
+//
+// The unifier solves all of its constraints together, so neither
+// term is the "expected" one; the two are printed in a fixed order,
+// that of their rendered forms with type variables made anonymous,
+// so that the message does not depend on the order in which the
+// constraints happened to be solved (hydromatic/morel#357).
 func renderConflict(left, right Term) string {
+	if sortKey(right) < sortKey(left) {
+		left, right = right, left
+	}
 	names := varNames{}
 	l := renderCollection(left, names)
 	return "conflict: " + l + " vs " + renderCollection(right, names)
+}
+
+// typeVarPattern matches a type variable's name, such as "'a".
+var typeVarPattern = regexp.MustCompile(`'[a-z]+`)
+
+// sortKey is a term as it would be rendered, with each type variable
+// replaced by "'", so that the order of two terms does not depend on
+// how their variables are named.
+func sortKey(t Term) string {
+	return typeVarPattern.ReplaceAllString(
+		renderCollection(t, varNames{}), "'")
 }
 
 // renderCycle renders the message for a variable that occurs in the
