@@ -402,6 +402,86 @@ func (r *typeResolver) methodApply(env typeEnv, apply *ast.Apply,
 	return exp, ok, nil
 }
 
+// memberOverloadApply reports the call that "Structure.member arg"
+// goes to when the member is overloaded -- its signature declares
+// it more than once, as Range's declares "contains" for a range, a
+// continuous set and a discrete set -- picked by the type of the
+// argument, as morel-java's Resolver picks it. It reports false if
+// the member is not overloaded, if the structure is shadowed, or if
+// the argument picks the member's first form, which is the
+// structure's own field.
+func (r *typeResolver) memberOverloadApply(env typeEnv, apply *ast.Apply,
+) (ast.Expr, bool, error) {
+	if r.methods == nil {
+		return nil, false, nil
+	}
+	fn, isApply := apply.Fn.(*ast.Apply)
+	if !isApply {
+		return nil, false, nil
+	}
+	s, m, isMember := structureMember(fn)
+	if !isMember {
+		return nil, false, nil
+	}
+	var cands []methodCandidate
+	for _, c := range r.methods.byName[m] {
+		if c.structure == s {
+			cands = append(cands, c)
+		}
+	}
+	if len(cands) <= 1 {
+		// One form: nothing to choose between.
+		return nil, false, nil
+	}
+	if _, inScope := env.peek(s); inScope {
+		return nil, false, nil
+	}
+	if !r.isBuiltinMember(s, m) {
+		return nil, false, nil
+	}
+	v := r.u.Variable()
+	err := r.deduceExp(env, apply.Arg, v)
+	if err != nil {
+		return nil, false, err
+	}
+	head := r.headOfTerm(v)
+	if head == "" {
+		head = r.solvedHead(v)
+	}
+	if head == "" {
+		head = r.receiverHead(env, apply.Arg)
+	}
+	for _, c := range cands {
+		if !headMatches(c.receiverHead, head) {
+			continue
+		}
+		if c.target == "" {
+			return nil, false, nil
+		}
+		span := apply.Span()
+		return ast.NewApply(span, ast.NewID(span, c.target), apply.Arg),
+			true, nil
+	}
+	return nil, false, nil
+}
+
+// isBuiltinMember reports whether the session's binding of a
+// structure is the built-in one, whose member has the type its
+// signature gives, rather than a value that shadows it.
+func (r *typeResolver) isBuiltinMember(structure, member string) bool {
+	want := r.methods.memberType(structure, member)
+	rec, isRec := r.methods.globalType(structure).(*types.Record)
+	if want == nil || !isRec {
+		return false
+	}
+	for _, f := range rec.Fields {
+		if f.Label == member {
+			return f.Type == want
+		}
+	}
+	return false
+}
+
 // pickHead is the head type constructor to dispatch on, asked for
 // in morel-java's order (pickBuiltInCandidate): the receiver's term,
 // then a solve of the constraints gathered so far, then what its

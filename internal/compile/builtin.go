@@ -391,64 +391,50 @@ func bagElem(t types.Type) types.Type {
 	return bag.Args[0]
 }
 
-// OverloadMethods returns the method overloads that signature
-// files cannot express — a second member of an existing name
-// dispatching on a different receiver type — with the hidden
-// bindings their calls rewrite to. Range.contains works on a
-// range (the signature's member), a continuous_set, and a
-// discrete_set.
-func OverloadMethods(sys *types.System) ([]MethodInfo, []Binding) {
-	csT, err := sys.Parse("'a continuous_set -> 'a -> bool")
-	if err != nil {
-		panic(err)
+// OverloadMethods returns the method overloads -- the second and
+// later forms of a member that a signature declares more than once,
+// dispatching on a different receiver type -- with the hidden
+// bindings their calls rewrite to. Range.contains works on a range
+// (the structure's field), a continuous_set, and a discrete_set.
+// It panics if an overload has no hidden binding.
+func OverloadMethods(sys *types.System, overloads []MethodInfo,
+) ([]MethodInfo, []Binding) {
+	methods := make([]MethodInfo, 0, len(overloads))
+	bindings := make([]Binding, 0, len(overloads)+1)
+	for _, o := range overloads {
+		recv, _ := receiverPart(o.Type)
+		key := o.Structure + "." + o.Name + " " + typeHead(recv)
+		target, ok := overloadTargets[key]
+		if !ok {
+			panic("no implementation for overload " + key)
+		}
+		o.Target = target
+		methods = append(methods, o)
+		bindings = append(bindings, Binding{Name: target, Type: o.Type})
 	}
-	dsT, err := sys.Parse("'a discrete_set -> 'a -> bool")
-	if err != nil {
-		panic(err)
-	}
+	// The continuous form of "complement" is the structure's field,
+	// and is bound under a hidden name as well, as in morel-java.
 	csComplementT, err := sys.Parse(
 		"'a continuous_set -> 'a continuous_set")
 	if err != nil {
 		panic(err)
 	}
-	dsComplementT, err := sys.Parse("'a discrete_set -> 'a discrete_set")
-	if err != nil {
-		panic(err)
-	}
-	dsRangesT, err := sys.Parse("'a discrete_set -> 'a range list")
-	if err != nil {
-		panic(err)
-	}
-	methods := []MethodInfo{
-		{
-			Type: csT, Structure: rangeStructure, Name: "contains",
-			Target: CsContainsName,
-		},
-		{
-			Type: dsT, Structure: rangeStructure, Name: "contains",
-			Target: DsContainsName,
-		},
-		{
-			Type: dsComplementT, Structure: rangeStructure,
-			Name: "complement", Target: DsComplementName,
-		},
-		{
-			Type: dsRangesT, Structure: rangeStructure,
-			Name: "ranges", Target: DsRangesName,
-		},
-	}
-	bindings := []Binding{
-		{Name: CsComplementName, Type: csComplementT},
-		{Name: CsContainsName, Type: csT},
-		{Name: DsComplementName, Type: dsComplementT},
-		{Name: DsContainsName, Type: dsT},
-		{Name: DsRangesName, Type: dsRangesT},
-	}
+	bindings = append(bindings,
+		Binding{Name: CsComplementName, Type: csComplementT})
+	sort.Slice(bindings, func(i, j int) bool {
+		return bindings[i].Name < bindings[j].Name
+	})
 	return methods, bindings
 }
 
-// rangeStructure is the structure the set methods belong to.
-const rangeStructure = "Range"
+// overloadTargets maps an overload, "Structure.member receiverHead",
+// to the hidden binding that implements it.
+var overloadTargets = map[string]string{
+	"Range.complement discrete_set": DsComplementName,
+	"Range.contains continuous_set": CsContainsName,
+	"Range.contains discrete_set":   DsContainsName,
+	"Range.ranges discrete_set":     DsRangesName,
+}
 
 // The hidden bindings behind the Range members that a signature
 // can only declare once -- "contains" over a continuous and a

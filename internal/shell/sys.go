@@ -491,7 +491,7 @@ func (k *Kernel) sysEnv(eval.Val) (eval.Val, error) {
 func (k *Kernel) envTypeString(name string, t types.Type) string {
 	t = userFacing(k.sys, t)
 	if rec, isRecord := t.(*types.Record); isRecord {
-		return k.envRecordString(rec, name == "Relational")
+		return k.envRecordString(rec, name)
 	}
 	n := 0
 	countTypeVars(t, &n)
@@ -512,8 +512,9 @@ func (k *Kernel) envTypeString(name string, t types.Type) string {
 // morel-java quantifies inside the record rather than outside it,
 // because each member is independently polymorphic: two members
 // that both mention "'a" do not thereby share a type.
-func (k *Kernel) envRecordString(rec *types.Record, relational bool,
+func (k *Kernel) envRecordString(rec *types.Record, name string,
 ) string {
+	relational := name == "Relational"
 	var b strings.Builder
 	b.WriteString("{")
 	for i, f := range rec.Fields {
@@ -527,6 +528,16 @@ func (k *Kernel) envRecordString(rec *types.Record, relational bool,
 			variants != nil {
 			// An overloaded member lists its variants.
 			b.WriteString("multi(" + strings.Join(variants, ",") + ")")
+			continue
+		}
+		if others := k.memberOverloads[name+"."+f.Label]; others != nil {
+			// A member declared more than once lists its forms, the
+			// structure's field first.
+			forms := []string{k.memberTypeString(f.Type)}
+			for _, t := range others {
+				forms = append(forms, k.memberTypeString(t))
+			}
+			b.WriteString("multi(" + strings.Join(forms, ",") + ")")
 			continue
 		}
 		b.WriteString(k.memberTypeString(f.Type))

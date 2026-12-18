@@ -122,7 +122,11 @@ type Kernel struct {
 	sys      *types.System
 	bindings []compile.Binding
 	methods  *compile.MethodRegistry
-	values   map[string]eval.Val
+	// memberOverloads maps "Structure.member" to the types of the
+	// second and later forms of a member that its signature declares
+	// more than once; "Sys.env" shows them.
+	memberOverloads map[string][]types.Type
+	values          map[string]eval.Val
 	// lastCode is the compiled code of the most recently executed
 	// statement's expression; Sys.plan describes it.
 	lastCode eval.Code
@@ -245,10 +249,17 @@ func NewKernel(name string) *Kernel {
 		return pp.Render(msgConfig.width(),
 			pp.Flatten(msgConfig.valueDoc(t, v, 1)))
 	}
-	// Method overloads that the signature files cannot express (a
-	// record has one field per name): Range.contains dispatched on
-	// the set types, targeting hidden bindings.
-	methods, overloadBindings := compile.OverloadMethods(sys)
+	// A member that a signature declares more than once, such as
+	// Range.contains, is overloaded: its first form is the
+	// structure's field, and the others dispatch on the type of
+	// their argument to hidden bindings.
+	methods, overloadBindings := compile.OverloadMethods(sys,
+		result.Overloads)
+	k.memberOverloads = map[string][]types.Type{}
+	for _, o := range result.Overloads {
+		key := o.Structure + "." + o.Name
+		k.memberOverloads[key] = append(k.memberOverloads[key], o.Type)
+	}
 	k.bindings = append(k.bindings, overloadBindings...)
 	k.methods = compile.NewMethodRegistry(sys,
 		append(result.Methods, methods...), bindings,

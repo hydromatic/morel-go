@@ -64,12 +64,21 @@ sig
   datatype 'a discrete_set = DISCRETE_SET of 'a range list
 
   (**
-   * returns `true` if `x` is a member of range `r`.
+   * returns `true` if `x` is in range `r`.
    *
-   * The ordering is implicit, derived from the type `α`.
+   * `contains` is overloaded: it also takes a `continuous_set` or a
+   * `discrete_set`. The ordering is implicit, derived from the type `α`.
    *)
   val contains : 'a range -> 'a -> bool
       [@@method] [@@prototype "contains r x"]
+
+  (** returns `true` if `x` is a member of continuous set `cs`. *)
+  val contains : 'a continuous_set -> 'a -> bool
+      [@@method] [@@prototype "contains cs x"]
+
+  (** returns `true` if `x` is a member of discrete set `ds`. *)
+  val contains : 'a discrete_set -> 'a -> bool
+      [@@method] [@@prototype "contains ds x"]
 
   (**
    * enumerates all values in the discrete set `ds` and returns them as a bag.
@@ -152,12 +161,23 @@ sig
   val ranges : 'a continuous_set -> 'a range list
       [@@method] [@@prototype "ranges cs"]
 
+  (** returns the list of ranges in the discrete set `ds`. *)
+  val ranges : 'a discrete_set -> 'a range list
+      [@@method] [@@prototype "ranges ds"]
+
   (**
-   * returns the complement of continuous set `cs`: a continuous set of all
-   * values of the element type not in `cs`.
+   * returns the complement of continuous set `cs`: a continuous set
+   * containing all values of the element type not in `cs`.
    *)
   val complement : 'a continuous_set -> 'a continuous_set
       [@@method] [@@prototype "complement cs"]
+
+  (**
+   * returns the complement of discrete set `ds`: a discrete set containing all
+   * values of the element type not in `ds`.
+   *)
+  val complement : 'a discrete_set -> 'a discrete_set
+      [@@method] [@@prototype "complement ds"]
 end
 [@@description "Operations on ranges of ordered values."]
 [@@specified "morel"]

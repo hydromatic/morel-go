@@ -43,6 +43,12 @@ type Result struct {
 	Bindings []compile.Binding
 	Methods  []compile.MethodInfo
 	Skipped  []string
+	// Overloads are the second and later forms of a member that
+	// its signature declares more than once, such as the
+	// "contains" of Range on a continuous set. The first form is
+	// the structure's field; a later one is reached by the type of
+	// its argument.
+	Overloads []compile.MethodInfo
 	// Constructors maps a structure to the constructors of the
 	// datatypes its signature declares, such as List's "nil". A
 	// constructor is a member of its structure, as a value spec is.
@@ -287,6 +293,7 @@ type member struct {
 // cannot be converted yet is skipped.
 func (f *file) bindVals(sys *types.System, result *Result) {
 	var members []member
+	seen := map[string]bool{}
 	for _, v := range f.vals {
 		tyVars := map[string]int{}
 		t, err := parseMemberType(sys, v.typ, tyVars)
@@ -295,6 +302,15 @@ func (f *file) bindVals(sys *types.System, result *Result) {
 				f.structure+"."+v.name)
 			continue
 		}
+		if seen[v.name] {
+			result.Overloads = append(result.Overloads, compile.MethodInfo{
+				Structure: f.structure,
+				Name:      v.name,
+				Type:      t,
+			})
+			continue
+		}
+		seen[v.name] = true
 		members = append(members, member{
 			field:    types.Field{Label: v.name, Type: t},
 			ordinals: ordinalsOf(t),

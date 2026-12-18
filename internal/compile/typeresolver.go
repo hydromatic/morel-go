@@ -2724,6 +2724,12 @@ func (r *typeResolver) deduceApply(env typeEnv, apply *ast.Apply,
 	if err != nil {
 		return err
 	}
+	if !isMethod {
+		exp, isMethod, err = r.memberOverloadApply(env, apply)
+		if err != nil {
+			return err
+		}
+	}
 	if isMethod {
 		// "receiver.method arg", where only inference knows the
 		// receiver's type. This pass does not rewrite the tree, so
